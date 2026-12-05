@@ -26,9 +26,12 @@ namespace TqkLibrary.Scrcpy.Helpers
         {
             string androidPath = deployConfig.GetResolvedAndroidPath();
             using Process process = CreateProcess(deployConfig.AdbPath, $"-s {deviceId} push \"{deployConfig.ScrcpyServerPath}\" {androidPath}");
+            // The stream reads take no token: killing adb on cancel closes the pipes so they finish.
+            using var killOnCancel = RegisterKill(process, cancellationToken);
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
             await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
             // Without this the caller runs app_process against a jar that may not be there, and the
             // failure surfaces as an unrelated error from the server instead of the push that failed.
@@ -44,15 +47,26 @@ namespace TqkLibrary.Scrcpy.Helpers
             CancellationToken cancellationToken = default)
         {
             using Process process = CreateProcess(adbPath, $"-s {deviceId} {argument}");
+            // The stream reads take no token: killing adb on cancel closes the pipes so they finish.
+            using var killOnCancel = RegisterKill(process, cancellationToken);
             var stdoutTask = process.StandardOutput.ReadToEndAsync();
             var stderrTask = process.StandardError.ReadToEndAsync();
             await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
             return new ProcessStd(stdoutTask.Result, stderrTask.Result);
         }
 
 
 
+
+        internal static CancellationTokenRegistration RegisterKill(Process process, CancellationToken cancellationToken)
+        {
+            return cancellationToken.Register(() =>
+            {
+                try { process.Kill(); } catch { }
+            });
+        }
 
         static Process CreateProcess(string file, string query)
         {

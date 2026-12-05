@@ -679,7 +679,9 @@ namespace TqkLibrary.Scrcpy
                     CreateNoWindow = true,
                 };
                 p.Start();
+                using var killOnCancel = AdbHelper.RegisterKill(p, cancellationToken);
                 string output = await p.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 await Task.Run(() => p.WaitForExit(5000), cancellationToken).ConfigureAwait(false);
                 // Parse "Physical size: WxH" — last match wins (handles Override size)
                 var matches = Regex.Matches(output, @"(\d+)x(\d+)");
@@ -689,6 +691,7 @@ namespace TqkLibrary.Scrcpy
                     return new Size(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value));
                 }
             }
+            catch (OperationCanceledException) { throw; }
             catch { }
             return null;
         }

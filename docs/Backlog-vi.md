@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] `CancellationToken` của `AdbHelper` không có tác dụng thật
-
-- Vấn đề: `PushServerAsync`/`RunServerWithAdbAsync` `await` đọc hết stdout/stderr (không nhận token) TRƯỚC khi `WaitForExitAsync(token)`, nên huỷ không dừng được khi process còn chạy; huỷ xong cũng không kill process. Tương tự `QueryScreenSizeViaAdbAsync` chỉ truyền token cho `Task.Run`.
-- Vị trí: `TqkLibrary.Scrcpy/Helpers/AdbHelper.cs:29-32`, `:47-50`; `TqkLibrary.Scrcpy/Scrcpy.cs:574-575`.
-- Vì sao nên làm: `ListSupportAsync(..., token)` hứa huỷ được nhưng thực tế không.
-- Ngày ghi: 2026-11-30.
-
 ### [Vừa] `Scroll(Point, ...)`/`ScrollPercent` đảo tham số cuộn dọc và ngang
 
 - Vấn đề: Hai overload nhận `(hScroll, vScroll)` rồi gọi `Scroll(x, y, hScroll, vScroll)`, trong khi chữ ký đích là `(x, y, vScroll, hScroll)`.
