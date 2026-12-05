@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] `Swipe`/`SwipeAsync` chia cho 0 khi `duration < delayStep`
-
-- Vấn đề: `times = duration / delayStep` rồi `(x2 - x1) / times` không chặn `times == 0` (khác với `SwipeSpeed` có chặn); `delayStep = 0` cũng chia cho 0.
-- Vị trí: `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:265-267`, `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:314-316`
-- Vì sao: ném `DivideByZeroException` sau khi đã gửi ACTION_DOWN, ngón tay ảo bị kẹt trên màn hình. Sửa: kiểm tham số đầu hàm, `times = Math.Max(1, ...)`.
-- Ngày ghi: 2026-11-30
-
 ### [Vừa] Audio chỉ giữ một frame mới nhất, đọc chậm là mất mẫu
 
 - Vấn đề: `AudioDecoder` giữ duy nhất `_decoding_frame`; `ReadAudioRaw` chỉ trả frame có `pts > last_pts`, frame giải mã giữa hai lần đọc bị ghi đè.

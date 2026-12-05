@@ -250,6 +250,7 @@ namespace TqkLibrary.Scrcpy
         /// <param name="cancellationToken"></param>
         public static void Swipe(this IControl control, int x1, int y1, int x2, int y2, int duration, int delayStep = 10, CancellationToken cancellationToken = default)
         {
+            if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
             var screenSize = control.GetValidatedScreenSize();
             long pointerId = random.Next(int.MinValue, int.MaxValue);
             control.InjectTouchEvent(
@@ -262,7 +263,7 @@ namespace TqkLibrary.Scrcpy
 
             Task.Delay(delayStep, cancellationToken).Wait();
 
-            int times = duration / delayStep;
+            int times = Math.Max(1, duration / delayStep);
             int x = (x2 - x1) / times;
             int y = (y2 - y1) / times;
             for (int i = 1; i < times; i++)
@@ -299,6 +300,7 @@ namespace TqkLibrary.Scrcpy
         /// <returns></returns>
         public static async Task SwipeAsync(this IControl control, int x1, int y1, int x2, int y2, int duration, int delayStep = 10, CancellationToken cancellationToken = default)
         {
+            if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
             var screenSize = control.GetValidatedScreenSize();
             long pointerId = random.Next(int.MinValue, int.MaxValue);
             control.InjectTouchEvent(
@@ -311,7 +313,7 @@ namespace TqkLibrary.Scrcpy
 
             await Task.Delay(delayStep, cancellationToken);
 
-            int times = duration / delayStep;
+            int times = Math.Max(1, duration / delayStep);
             int x = (x2 - x1) / times;
             int y = (y2 - y1) / times;
             for (int i = 1; i < times; i++)
@@ -411,6 +413,8 @@ namespace TqkLibrary.Scrcpy
         /// <param name="cancellationToken"></param>
         public static void SwipeSpeed(this IControl control, int x1, int y1, int x2, int y2, int pixelPerSec = 1000, int delayStep = 10, CancellationToken cancellationToken = default)
         {
+            if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
+            if (pixelPerSec <= 0) throw new ArgumentOutOfRangeException(nameof(pixelPerSec));
             var screenSize = control.GetValidatedScreenSize();
             long pointerId = random.Next(int.MinValue, int.MaxValue);
             control.InjectTouchEvent(
@@ -466,6 +470,8 @@ namespace TqkLibrary.Scrcpy
         /// <returns></returns>
         public static async Task SwipeSpeedAsync(this IControl control, int x1, int y1, int x2, int y2, int pixelPerSec = 1000, int delayStep = 10, CancellationToken cancellationToken = default)
         {
+            if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
+            if (pixelPerSec <= 0) throw new ArgumentOutOfRangeException(nameof(pixelPerSec));
             var screenSize = control.GetValidatedScreenSize();
             long pointerId = random.Next(int.MinValue, int.MaxValue);
             control.InjectTouchEvent(
