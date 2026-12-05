@@ -71,6 +71,9 @@ bool AudioDecoder::Decode(const AVPacket* packet) {
 INT64 AudioDecoder::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, INT32 outSampleRate, AVSampleFormat outSampleFmt, INT64 last_pts, INT32* outBytesWritten)
 {
 	if (_decoding_frame == nullptr || buffer == nullptr || outBytesWritten == nullptr) return -1;
+	// Output is a single interleaved buffer: planar formats would need one pointer per channel
+	// and swr_convert would read/write garbage out[1..].
+	if (outNbChannels <= 0 || bufferSize <= 0 || av_sample_fmt_is_planar(outSampleFmt) || av_get_bytes_per_sample(outSampleFmt) <= 0) return -1;
 
 	INT64 result = -1;
 	_mtx_frame.lock();

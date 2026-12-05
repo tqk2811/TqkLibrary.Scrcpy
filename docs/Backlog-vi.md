@@ -1,12 +1,5 @@
 # Backlog
 
-### [Cao] `ReadAudioRaw` với định dạng planar ghi ra vùng nhớ rác
-
-- Vấn đề: `swr_convert(swr, &out_ptr, ...)` chỉ truyền một con trỏ đầu ra, nhưng `AVSampleFormat` public cho chọn `S16P/FLTP/...`; với định dạng planar và >1 kênh, swr đọc `out[1..]` từ stack rác rồi ghi vào đó.
-- Vị trí: `TqkLibrary.ScrcpyNative/AudioDecoder.cpp:98-102`, `TqkLibrary.Scrcpy/Scrcpy.cs:533`
-- Vì sao: ghi nhớ ngoài vùng, crash/hỏng heap. Sửa: từ chối định dạng planar ở `GetAudioStream` (`av_sample_fmt_is_planar`) hoặc cấp đủ mảng con trỏ theo kênh.
-- Ngày ghi: 2026-11-30
-
 ### [Vừa] `Scrcpy.Connect` có thể chặn vô thời hạn ở bước accept
 
 - Vấn đề: `listener.Server.ReceiveTimeout` không áp dụng cho `AcceptSocket`, nên `ConnectionTimeout` không có tác dụng ở bước này. Server trên thiết bị không gọi lại (lỗi `app_process`, không đọc được file jar) thì `Connect` chặn mãi, và `Dispose` chờ nó bằng `countdownEvent.Wait()` nên treo luôn thread gọi.

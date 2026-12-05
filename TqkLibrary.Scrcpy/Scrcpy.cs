@@ -470,11 +470,25 @@ namespace TqkLibrary.Scrcpy
         /// <param name="format">Output sample format (default: <see cref="AVSampleFormat.S16"/>).</param>
         /// <param name="sampleRate">Output sample rate in Hz (default: 48000).</param>
         /// <param name="channels">Number of output channels (default: 2).</param>
+        /// <exception cref="ArgumentException">Planar <paramref name="format"/> (output is a single interleaved buffer).</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="sampleRate"/> or <paramref name="channels"/> is not positive.</exception>
         public ScrcpyAudioStream GetAudioStream(
             AVSampleFormat format = AVSampleFormat.S16,
             int sampleRate = 48000,
             int channels = 2)
         {
+            switch (format)
+            {
+                case AVSampleFormat.U8P:
+                case AVSampleFormat.S16P:
+                case AVSampleFormat.S32P:
+                case AVSampleFormat.FLTP:
+                case AVSampleFormat.DBLP:
+                case AVSampleFormat.S64P:
+                    throw new ArgumentException("Planar sample formats are not supported, use an interleaved format", nameof(format));
+            }
+            if (sampleRate <= 0) throw new ArgumentOutOfRangeException(nameof(sampleRate));
+            if (channels <= 0) throw new ArgumentOutOfRangeException(nameof(channels));
             return new ScrcpyAudioStream(this, format, sampleRate, channels);
         }
 
