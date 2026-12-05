@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] `Scrcpy.Connect` có thể chặn vô thời hạn ở bước accept
-
-- Vấn đề: `listener.Server.ReceiveTimeout` không áp dụng cho `AcceptSocket`, nên `ConnectionTimeout` không có tác dụng ở bước này. Server trên thiết bị không gọi lại (lỗi `app_process`, không đọc được file jar) thì `Connect` chặn mãi, và `Dispose` chờ nó bằng `countdownEvent.Wait()` nên treo luôn thread gọi.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:238`, `TqkLibrary.Scrcpy/Scrcpy.cs:243`.
-- Vì sao nên làm: app dùng thư viện không có cách nào huỷ một lần connect bị kẹt, đóng cửa sổ cũng bị treo. Cách sửa là accept có timeout thật, vd `Socket.Poll` hoặc `AcceptAsync` kèm token.
-- Ngày ghi: 2026-11-09.
-
 ### [Vừa] Gọi `Connect` khi đang kết nối làm rò process server và socket cũ
 
 - Vấn đề: `ConnectInternal` gán đè `_serverProcess` và `_activeSockets` mà không `Stop()` phiên cũ, nên process `adb shell app_process` và 3 socket cũ không bao giờ bị kill/đóng.
