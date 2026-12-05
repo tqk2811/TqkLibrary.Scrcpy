@@ -221,7 +221,7 @@ namespace TqkLibrary.Scrcpy
         /// <param name="vScroll"></param>
         /// <returns></returns>
         public static bool Scroll(this IControl control, Point point, float hScroll, float vScroll)
-            => control.Scroll(point.X, point.Y, hScroll, vScroll);
+            => control.Scroll(point.X, point.Y, vScroll, hScroll);
 
         /// <summary>
         /// 
@@ -234,7 +234,7 @@ namespace TqkLibrary.Scrcpy
         public static bool ScrollPercent(this IControl control, double x, double y, float hScroll, float vScroll)
         {
             var screenSize = control.GetValidatedScreenSize();
-            return control.Scroll((int)(x * screenSize.Width), (int)(y * screenSize.Height), hScroll, vScroll);
+            return control.Scroll((int)(x * screenSize.Width), (int)(y * screenSize.Height), vScroll, hScroll);
         }
 
         /// <summary>

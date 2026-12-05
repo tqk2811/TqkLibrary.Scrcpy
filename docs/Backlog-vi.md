@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] `Scroll(Point, ...)`/`ScrollPercent` đảo tham số cuộn dọc và ngang
-
-- Vấn đề: Hai overload nhận `(hScroll, vScroll)` rồi gọi `Scroll(x, y, hScroll, vScroll)`, trong khi chữ ký đích là `(x, y, vScroll, hScroll)`.
-- Vị trí: `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:223-238`
-- Vì sao: gọi cuộn dọc lại thành cuộn ngang. Sửa: truyền `vScroll, hScroll` đúng thứ tự (và cân nhắc thống nhất thứ tự tham số giữa các overload).
-- Ngày ghi: 2026-11-30
-
 ### [Vừa] `Swipe`/`SwipeAsync` chia cho 0 khi `duration < delayStep`
 
 - Vấn đề: `times = duration / delayStep` rồi `(x2 - x1) / times` không chặn `times == 0` (khác với `SwipeSpeed` có chặn); `delayStep = 0` cũng chia cho 0.
