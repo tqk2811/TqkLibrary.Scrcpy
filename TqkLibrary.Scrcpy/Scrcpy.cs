@@ -169,20 +169,25 @@ namespace TqkLibrary.Scrcpy
             bool result = false;
             if (countdownEvent.TryAddCount())
             {
-                // Native ScrcpyConnect refuses while an instance exists, so the attempt would only
-                // re-run adb reverse/push and start a second server process on the device for nothing.
-                if (NativeWrapper.IsHaveScrcpyInstance(_handle))
+                // finally: an exception (bad config, socket error) must not leave the count held,
+                // otherwise Dispose waits on countdownEvent forever.
+                try
+                {
+                    // Native ScrcpyConnect refuses while an instance exists, so the attempt would only
+                    // re-run adb reverse/push and start a second server process on the device for nothing.
+                    if (NativeWrapper.IsHaveScrcpyInstance(_handle))
+                        return false;
+                    if (config == null) config = new ScrcpyConfig();
+                    _adbPath = config.DeployConfig.AdbPath;
+                    _physicalScreenSizeCache = null;
+                    ScrcpyNativeConfig nativeConfig = config.NativeConfig();
+                    result = ConnectInternal(config, ref nativeConfig);
+                    this.IsClipboardAutoSync = config.ServerConfig?.ClipboardAutosync ?? false;
+                }
+                finally
                 {
                     countdownEvent.Signal();
-                    return false;
                 }
-                if (config == null) config = new ScrcpyConfig();
-                _adbPath = config.DeployConfig.AdbPath;
-                _physicalScreenSizeCache = null;
-                ScrcpyNativeConfig nativeConfig = config.NativeConfig();
-                result = ConnectInternal(config, ref nativeConfig);
-                this.IsClipboardAutoSync = config.ServerConfig?.ClipboardAutosync ?? false;
-                countdownEvent.Signal();
             }
             return result;
         }
