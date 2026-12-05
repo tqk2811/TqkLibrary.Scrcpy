@@ -15,6 +15,12 @@ namespace TqkLibrary.Scrcpy
     {
         static readonly Random random = new Random();
 
+        // Random is not thread-safe; concurrent Tap/Swipe calls corrupt its state (it then returns 0 forever).
+        static long NextPointerId()
+        {
+            lock (random) return random.Next(int.MinValue, int.MaxValue);
+        }
+
         static Size GetValidatedScreenSize(this IControl control)
         {
             var size = control.Scrcpy.ScreenSize;
@@ -64,7 +70,7 @@ namespace TqkLibrary.Scrcpy
         public static void Tap(this IControl control, int x, int y, int releaseDelay = 100, CancellationToken cancellationToken = default)
         {
             var screenSize = control.GetValidatedScreenSize();
-            long pointerId = random.Next(int.MinValue, int.MaxValue);
+            long pointerId = NextPointerId();
             control.InjectTouchEvent(
               AndroidMotionEventAction.ACTION_DOWN,
               pointerId,
@@ -101,7 +107,7 @@ namespace TqkLibrary.Scrcpy
         public static async Task TapAsync(this IControl control, int x, int y, int releaseDelay = 100, CancellationToken cancellationToken = default)
         {
             var screenSize = control.GetValidatedScreenSize();
-            long pointerId = random.Next(int.MinValue, int.MaxValue);
+            long pointerId = NextPointerId();
             control.InjectTouchEvent(
                 AndroidMotionEventAction.ACTION_DOWN,
                 pointerId,
@@ -278,7 +284,7 @@ namespace TqkLibrary.Scrcpy
         {
             if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
             var screenSize = control.GetValidatedScreenSize();
-            long pointerId = random.Next(int.MinValue, int.MaxValue);
+            long pointerId = NextPointerId();
             control.InjectTouchEvent(
               AndroidMotionEventAction.ACTION_DOWN,
               pointerId,
@@ -339,7 +345,7 @@ namespace TqkLibrary.Scrcpy
         {
             if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
             var screenSize = control.GetValidatedScreenSize();
-            long pointerId = random.Next(int.MinValue, int.MaxValue);
+            long pointerId = NextPointerId();
             control.InjectTouchEvent(
                 AndroidMotionEventAction.ACTION_DOWN,
                 pointerId,
@@ -464,7 +470,7 @@ namespace TqkLibrary.Scrcpy
             if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
             if (pixelPerSec <= 0) throw new ArgumentOutOfRangeException(nameof(pixelPerSec));
             var screenSize = control.GetValidatedScreenSize();
-            long pointerId = random.Next(int.MinValue, int.MaxValue);
+            long pointerId = NextPointerId();
             control.InjectTouchEvent(
                 AndroidMotionEventAction.ACTION_DOWN,
                 pointerId,
@@ -532,7 +538,7 @@ namespace TqkLibrary.Scrcpy
             if (delayStep <= 0) throw new ArgumentOutOfRangeException(nameof(delayStep));
             if (pixelPerSec <= 0) throw new ArgumentOutOfRangeException(nameof(pixelPerSec));
             var screenSize = control.GetValidatedScreenSize();
-            long pointerId = random.Next(int.MinValue, int.MaxValue);
+            long pointerId = NextPointerId();
             control.InjectTouchEvent(
                 AndroidMotionEventAction.ACTION_DOWN,
                 pointerId,

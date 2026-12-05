@@ -28,10 +28,3 @@
 - Vì sao nên làm: các phần này dễ vỡ khi cập nhật phiên bản scrcpy server.
 - Ngày ghi: 2026-11-30.
 
-### [Thấp] `Random` static dùng chung nhiều thread trong helper control
-
-- Vấn đề: `IControlHelper.random` và `ScrcpyControl.random` là `static Random`, gọi từ nhiều thread (Tap/Swipe song song, SetClipboard); `Random` không thread-safe, khi hỏng trạng thái sẽ trả 0 mãi.
-- Vị trí: `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:16`, `TqkLibrary.Scrcpy/Control/ScrcpyControl.cs:17`
-- Vì sao: pointerId/sequence trùng nhau giữa các thao tác. Sửa: khóa khi gọi hoặc dùng `Interlocked.Increment` cho id/sequence.
-- Ngày ghi: 2026-11-30
-

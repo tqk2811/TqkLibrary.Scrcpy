@@ -15,6 +15,12 @@ namespace TqkLibrary.Scrcpy.Control
     internal class ScrcpyControl : IControl
     {
         static readonly Random random = new Random();
+
+        // Random is not thread-safe; SetClipboard may be called from several threads.
+        static int NextSequence()
+        {
+            lock (random) return random.Next();
+        }
         internal ScrcpyControl(Scrcpy scrcpy)
         {
             this.Scrcpy = scrcpy;
@@ -57,7 +63,7 @@ namespace TqkLibrary.Scrcpy.Control
         public bool RotateDevice()
             => SendControl(ScrcpyControlHelper.RotateDevice());
         public bool SetClipboard(string text, bool paste)
-            => SendControl(ScrcpyControlHelper.SetClipboard(text, paste, random.Next()));
+            => SendControl(ScrcpyControlHelper.SetClipboard(text, paste, NextSequence()));
         public bool SetClipboard(string text, bool paste, long sequence)
             => SendControl(ScrcpyControlHelper.SetClipboard(text, paste, sequence));
         public bool SetDisplayPower(bool on)
