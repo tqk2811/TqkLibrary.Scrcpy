@@ -69,7 +69,10 @@ void Control::threadStart() {
 			UINT32 len = sc_read32be(this->_buffer);
 			if (len != 0)
 			{
-				assert(len <= CONTROL_MSG_MAX_SIZE);
+				// Release builds drop assert: an oversized length from a broken/malicious server
+				// (or a desynced stream) would overflow _buffer, so disconnect instead.
+				if (len > CONTROL_MSG_MAX_SIZE)
+					return;
 
 				if (this->_sockControl->ReadAll(this->_buffer, len) != len)
 					return;

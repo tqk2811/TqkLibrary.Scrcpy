@@ -1,12 +1,5 @@
 # Backlog
 
-### [Cao] Gói clipboard từ thiết bị dài hơn 256 KiB ghi tràn heap
-
-- Vấn đề: `Control::threadStart` đọc `len` từ socket rồi `ReadAll(_buffer, len)` vào buffer cố định `CONTROL_MSG_MAX_SIZE`; chặn duy nhất là `assert`, bản Release bỏ assert.
-- Vị trí: `TqkLibrary.ScrcpyNative/Control.cpp:66-77`
-- Vì sao: server lỗi/độc hoặc lệch luồng đọc (xem mục UHID) cho ra `len` bất kỳ là ghi đè heap. Sửa: `len > CONTROL_MSG_MAX_SIZE` thì return (ngắt kết nối) thay cho assert.
-- Ngày ghi: 2026-11-30
-
 ### [Cao] Đọc sai gói `DEVICE_MSG_TYPE_UHID_OUTPUT`, lệch luồng control
 
 - Vấn đề: Đọc 4 byte vào `_buffer[0..3]` nhưng lấy `id` từ `_buffer[1..2]`, `size` từ `_buffer[3..4]` (byte 4 là rác cũ) và không đọc `size` byte payload; callback nhận con trỏ `&_buffer[5]` chứa dữ liệu cũ.
