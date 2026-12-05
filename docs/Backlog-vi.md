@@ -41,3 +41,17 @@
 - Vị trí: `TqkLibrary.Scrcpy/Configs/AudioConfig.cs:75`, `TqkLibrary.Scrcpy/Configs/CameraConfig.cs:79`, `TqkLibrary.Scrcpy/Configs/ScrcpyServerConfig.cs:175`, `:187`, `:190`, `TqkLibrary.Scrcpy/Extensions.cs:110`.
 - Vì sao nên làm: chuỗi máy đọc phải dùng `ToLowerInvariant()`; sửa rẻ, phòng lỗi khi cập nhật enum theo bản server mới.
 - Ngày ghi: 2026-12-06.
+
+### [Thấp] `ConnectWithListener` không chạy `adb reverse --remove` khi thất bại sau bước reverse
+
+- Vấn đề: sau khi `adb reverse` thành công, các nhánh thất bại (accept timeout, đọc tên thiết bị lỗi, `ScrcpyConnect` trả false) chỉ đóng socket và kill server process, không gỡ reverse; rule reverse tồn tại tới lần Connect sau (lần đó tự remove).
+- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:258-325`.
+- Vì sao nên làm: dọn sạch trạng thái trên thiết bị khi lỗi; ảnh hưởng nhỏ vì lần Connect sau tự remove.
+- Ngày ghi: 2026-12-06.
+
+### [Thấp] `Connect` kiểm `IsHaveScrcpyInstance` rồi hành động không có khoá (check-then-act)
+
+- Vấn đề: hai thread gọi `Connect` đồng thời cùng thấy chưa có instance rồi cùng đi tiếp, có thể tạo hai phiên chồng nhau.
+- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs` :178.
+- Vì sao nên làm: bọc kiểm tra và tạo instance trong cùng một khoá; hiếm vì thường chỉ một thread gọi Connect.
+- Ngày ghi: 2026-12-06.
