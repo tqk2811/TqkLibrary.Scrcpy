@@ -49,13 +49,6 @@
 - Vì sao: `Init` của video/audio lỗi thì `ScrcpyInstance::Connect` trả false, `delete instance` gọi `Stop` trên thread chưa start, treo `Connect` (đang giữ `_mutex_instance`). Sửa: khởi tạo handle bằng `NULL` và kiểm `!= NULL`; `CreateEvent` lỗi cũng trả `NULL` chứ không phải `INVALID_HANDLE_VALUE`.
 - Ngày ghi: 2026-11-30
 
-### [Vừa] P/Invoke trả `bool` C++ (1 byte) nhưng C# marshal thành BOOL 4 byte
-
-- Vấn đề: Các hàm export trả `bool` (ScrcpyConnect, ScrcpyControlCommand, ScrcpyGetScreenShot, IsHaveScrcpyInstance, D3DImageViewRender, ScrcpyIsNewFrame...) nhưng `DllImport` không có `[return: MarshalAs(UnmanagedType.I1)]`; tham số `ref bool isNewtargetView` cũng thiếu `U1`.
-- Vị trí: `TqkLibrary.Scrcpy/NativeWrapper.cs:51-130`
-- Vì sao: C# đọc cả EAX, 3 byte cao là rác nên `false` có thể thành `true` (ví dụ Connect lỗi mà báo thành công). Sửa: thêm `[return: MarshalAs(UnmanagedType.I1)]` và `[MarshalAs(UnmanagedType.U1)]` cho tham số bool.
-- Ngày ghi: 2026-11-30
-
 ### [Vừa] `Scroll(Point, ...)`/`ScrollPercent` đảo tham số cuộn dọc và ngang
 
 - Vấn đề: Hai overload nhận `(hScroll, vScroll)` rồi gọi `Scroll(x, y, hScroll, vScroll)`, trong khi chữ ký đích là `(x, y, vScroll, hScroll)`.
