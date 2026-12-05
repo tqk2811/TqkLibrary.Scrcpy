@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] Gọi `Connect` khi đang kết nối làm rò process server và socket cũ
-
-- Vấn đề: `ConnectInternal` gán đè `_serverProcess` và `_activeSockets` mà không `Stop()` phiên cũ, nên process `adb shell app_process` và 3 socket cũ không bao giờ bị kill/đóng.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:167`, `TqkLibrary.Scrcpy/Scrcpy.cs:284-286`.
-- Vì sao nên làm: chặn (`IsConnected` thì throw/return false) hoặc tự `Stop()` trước khi connect lại.
-- Ngày ghi: 2026-11-30.
-
 ### [Vừa] `GetScreenShot` bỏ qua kết quả native, trả bitmap trắng khi lỗi
 
 - Vấn đề: giá trị `bool` của `NativeWrapper.ScrcpyGetScreenShot` bị bỏ qua; native từ chối (sai `lineSize`, chưa có frame) thì vẫn trả về một `Bitmap` trống thay vì `null`. Ngoài ra nếu có exception giữa `LockBits` và `UnlockBits` thì `bitmap` bị rò (không có `try/finally`).

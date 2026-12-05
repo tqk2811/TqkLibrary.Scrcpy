@@ -169,6 +169,13 @@ namespace TqkLibrary.Scrcpy
             bool result = false;
             if (countdownEvent.TryAddCount())
             {
+                // Native ScrcpyConnect refuses while an instance exists, so the attempt would only
+                // re-run adb reverse/push and start a second server process on the device for nothing.
+                if (NativeWrapper.IsHaveScrcpyInstance(_handle))
+                {
+                    countdownEvent.Signal();
+                    return false;
+                }
                 if (config == null) config = new ScrcpyConfig();
                 _adbPath = config.DeployConfig.AdbPath;
                 _physicalScreenSizeCache = null;
