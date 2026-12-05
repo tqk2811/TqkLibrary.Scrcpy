@@ -28,3 +28,16 @@
 - Vì sao nên làm: các phần này dễ vỡ khi cập nhật phiên bản scrcpy server.
 - Ngày ghi: 2026-11-30.
 
+### [Thấp] `Scrcpy::ReadAudioRaw`/`ReadAudioFrame` chờ trên event handle sau khi đã nhả mutex
+
+- Vấn đề: `waitHandle` lấy từ `_audio->GetWaitHanlde()` trong `_mutex`, rồi `WaitForSingleObject(waitHandle, waitFrameTime)` chạy ngoài khoá. `Scrcpy::Stop` (do disconnect callback) có thể `delete _scrcpyInstance` đúng lúc đó, `~Audio` `CloseHandle` event, nên lệnh chờ dùng handle đã đóng (giá trị handle có thể đã bị tái dùng cho object khác).
+- Vị trí: `TqkLibrary.ScrcpyNative/Scrcpy.cpp:188-219`, `TqkLibrary.ScrcpyNative/Scrcpy.cpp:221-250`.
+- Vì sao nên làm: hiếm (chỉ khi mất kết nối lúc đang đọc audio) và chờ tối đa `waitFrameTime`, nhưng là truy cập handle đã giải phóng. Sửa: `DuplicateHandle` trong khoá rồi tự `CloseHandle` sau khi chờ, hoặc giữ event ở `Scrcpy` (sống lâu hơn instance).
+- Ngày ghi: 2026-12-06.
+
+### [Thấp] Dựng tham số server bằng `ToLower()` theo culture hiện tại
+
+- Vấn đề: tên enum/bool/SCID chuyển thành chữ thường bằng `ToLower()` (culture hiện tại) khi dựng dòng lệnh cho scrcpy server. Hiện chưa lỗi vì không tên enum nào có chữ `I` hoa, nhưng thêm giá trị như `Internal` thì máy culture tr-TR/az sinh `ınternal` và server từ chối.
+- Vị trí: `TqkLibrary.Scrcpy/Configs/AudioConfig.cs:75`, `TqkLibrary.Scrcpy/Configs/CameraConfig.cs:79`, `TqkLibrary.Scrcpy/Configs/ScrcpyServerConfig.cs:175`, `:187`, `:190`, `TqkLibrary.Scrcpy/Extensions.cs:110`.
+- Vì sao nên làm: chuỗi máy đọc phải dùng `ToLowerInvariant()`; sửa rẻ, phòng lỗi khi cập nhật enum theo bản server mới.
+- Ngày ghi: 2026-12-06.
