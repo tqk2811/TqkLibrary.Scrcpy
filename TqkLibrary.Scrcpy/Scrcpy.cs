@@ -204,21 +204,39 @@ namespace TqkLibrary.Scrcpy
         private bool ConnectInternal(ScrcpyConfig config, ref ScrcpyNativeConfig nativeConfig)
         {
             string scidPrefix = "localabstract:scrcpy";
-            ScrcpyDeployConfig deployConfig = config.DeployConfig;
-            string ScrcpyServerAndroidPath = deployConfig.GetResolvedAndroidPath();
+            string ScrcpyServerAndroidPath = config.DeployConfig.GetResolvedAndroidPath();
 
             int scid = config.ServerConfig?.SCID ?? -1;
             if (scid != -1)
                 scidPrefix += $"_{(scid & 0x7FFFFFFF):x}";
 
-            bool isVideo = nativeConfig.IsVideo;
-            bool isAudio = nativeConfig.IsAudio;
-            bool isControl = nativeConfig.IsControl;
-            int backlog = (isVideo ? 1 : 0) + (isAudio ? 1 : 0) + (isControl ? 1 : 0);
+            int backlog = (nativeConfig.IsVideo ? 1 : 0) + (nativeConfig.IsAudio ? 1 : 0) + (nativeConfig.IsControl ? 1 : 0);
 
             // Create TCP listener on a free port chosen by the OS
             var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
             listener.Start(backlog);
+            try
+            {
+                return ConnectWithListener(config, ref nativeConfig, listener, scidPrefix, ScrcpyServerAndroidPath);
+            }
+            finally
+            {
+                // Accepted sockets are independent of the listener, so stopping it never affects the session.
+                listener.Stop();
+            }
+        }
+
+        private bool ConnectWithListener(
+            ScrcpyConfig config,
+            ref ScrcpyNativeConfig nativeConfig,
+            System.Net.Sockets.TcpListener listener,
+            string scidPrefix,
+            string ScrcpyServerAndroidPath)
+        {
+            ScrcpyDeployConfig deployConfig = config.DeployConfig;
+            bool isVideo = nativeConfig.IsVideo;
+            bool isAudio = nativeConfig.IsAudio;
+            bool isControl = nativeConfig.IsControl;
             int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
 
             // adb setup

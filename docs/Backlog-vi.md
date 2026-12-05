@@ -7,13 +7,6 @@
 - Vì sao nên làm: app dùng thư viện không có cách nào huỷ một lần connect bị kẹt, đóng cửa sổ cũng bị treo. Cách sửa là accept có timeout thật, vd `Socket.Poll` hoặc `AcceptAsync` kèm token.
 - Ngày ghi: 2026-11-09.
 
-### [Vừa] `Connect` không bao giờ đóng `TcpListener`
-
-- Vấn đề: `listener` tạo ở bước connect không được `Stop()` ở bất kỳ nhánh nào (thành công, `reverse`/`push` lỗi, accept lỗi, đọc tên thiết bị lỗi, native connect lỗi). Mỗi lần connect để lại một socket đang listen trên loopback tới khi GC dọn.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:220`, các nhánh `return` ở `TqkLibrary.Scrcpy/Scrcpy.cs:227`, `:229`, `:235`, `:252`, `:274`, `:294`.
-- Vì sao nên làm: app reconnect nhiều lần thì rò socket/port; bọc `try/finally { listener.Stop(); }` là đủ.
-- Ngày ghi: 2026-11-30.
-
 ### [Vừa] Gọi `Connect` khi đang kết nối làm rò process server và socket cũ
 
 - Vấn đề: `ConnectInternal` gán đè `_serverProcess` và `_activeSockets` mà không `Stop()` phiên cũ, nên process `adb shell app_process` và 3 socket cũ không bao giờ bị kill/đóng.
