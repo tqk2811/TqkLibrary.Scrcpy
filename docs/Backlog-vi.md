@@ -35,9 +35,3 @@
 - Vì sao: pointerId/sequence trùng nhau giữa các thao tác. Sửa: khóa khi gọi hoặc dùng `Interlocked.Increment` cho id/sequence.
 - Ngày ghi: 2026-11-30
 
-### [Thấp] `Tap`/`Key`/`Swipe` bị hủy giữa chừng để lại phím/ngón tay đang nhấn
-
-- Vấn đề: Bản đồng bộ dùng `Task.Delay(..., ct).Wait()` và bản async `await Task.Delay(..., ct)` giữa DOWN và UP; hủy token thì ném ngoại lệ và không gửi UP.
-- Vị trí: `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:76`, `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:180`, `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs:263-286`
-- Vì sao: thiết bị coi như vẫn giữ nhấn. Sửa: gửi UP trong `finally`.
-- Ngày ghi: 2026-11-30

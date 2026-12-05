@@ -73,15 +73,21 @@ namespace TqkLibrary.Scrcpy
               AndroidMotionEventButton.BUTTON_PRIMARY,
               AndroidMotionEventButton.BUTTON_PRIMARY);
 
-            Task.Delay(releaseDelay, cancellationToken).Wait();
-
-            control.InjectTouchEvent(
-              AndroidMotionEventAction.ACTION_UP,
-             pointerId,
-             new Rectangle(x, y, screenSize.Width, screenSize.Height),
-             0f,
-             AndroidMotionEventButton.BUTTON_PRIMARY,
-             AndroidMotionEventButton.None);
+            try
+            {
+                Task.Delay(releaseDelay, cancellationToken).Wait();
+            }
+            finally
+            {
+                // Always release, even when cancelled, or the device keeps it pressed.
+                control.InjectTouchEvent(
+                  AndroidMotionEventAction.ACTION_UP,
+                 pointerId,
+                 new Rectangle(x, y, screenSize.Width, screenSize.Height),
+                 0f,
+                 AndroidMotionEventButton.BUTTON_PRIMARY,
+                 AndroidMotionEventButton.None);
+            }
         }
         /// <summary>
         /// 
@@ -104,15 +110,21 @@ namespace TqkLibrary.Scrcpy
                 AndroidMotionEventButton.BUTTON_PRIMARY,
                 AndroidMotionEventButton.BUTTON_PRIMARY);
 
-            await Task.Delay(releaseDelay, cancellationToken);
-
-            control.InjectTouchEvent(
-                AndroidMotionEventAction.ACTION_UP,
-                pointerId,
-                new Rectangle(x, y, screenSize.Width, screenSize.Height),
-                0f,
-                AndroidMotionEventButton.BUTTON_PRIMARY,
-                AndroidMotionEventButton.None);
+            try
+            {
+                await Task.Delay(releaseDelay, cancellationToken);
+            }
+            finally
+            {
+                // Always release, even when cancelled, or the device keeps it pressed.
+                control.InjectTouchEvent(
+                    AndroidMotionEventAction.ACTION_UP,
+                    pointerId,
+                    new Rectangle(x, y, screenSize.Width, screenSize.Height),
+                    0f,
+                    AndroidMotionEventButton.BUTTON_PRIMARY,
+                    AndroidMotionEventButton.None);
+            }
         }
         /// <summary>
         /// 
@@ -177,8 +189,15 @@ namespace TqkLibrary.Scrcpy
         public static void Key(this IControl control, AndroidKeyCode androidKeyCode, uint repeat = 0, int releaseDelay = 100, CancellationToken cancellationToken = default)
         {
             control.InjectKeycode(AndroidKeyEventAction.ACTION_DOWN, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
-            Task.Delay(releaseDelay, cancellationToken).Wait();
-            control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
+            try
+            {
+                Task.Delay(releaseDelay, cancellationToken).Wait();
+            }
+            finally
+            {
+                // Always release, even when cancelled, or the device keeps the key pressed.
+                control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
+            }
         }
         /// <summary>
         /// 
@@ -192,8 +211,15 @@ namespace TqkLibrary.Scrcpy
         public static async Task KeyAsync(this IControl control, AndroidKeyCode androidKeyCode, uint repeat = 0, int releaseDelay = 100, CancellationToken cancellationToken = default)
         {
             control.InjectKeycode(AndroidKeyEventAction.ACTION_DOWN, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
-            await Task.Delay(releaseDelay, cancellationToken);
-            control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
+            try
+            {
+                await Task.Delay(releaseDelay, cancellationToken);
+            }
+            finally
+            {
+                // Always release, even when cancelled, or the device keeps the key pressed.
+                control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
+            }
         }
 
         /// <summary>
@@ -261,30 +287,41 @@ namespace TqkLibrary.Scrcpy
               AndroidMotionEventButton.BUTTON_PRIMARY,
               AndroidMotionEventButton.BUTTON_PRIMARY);
 
-            Task.Delay(delayStep, cancellationToken).Wait();
-
-            int times = Math.Max(1, duration / delayStep);
-            int x = (x2 - x1) / times;
-            int y = (y2 - y1) / times;
-            for (int i = 1; i < times; i++)
+            int lastX = x1, lastY = y1;
+            try
             {
-                control.InjectTouchEvent(
-                  AndroidMotionEventAction.ACTION_MOVE,
-                  pointerId,
-                  new Rectangle(x1 + x * i, y1 + y * i, screenSize.Width, screenSize.Height),
-                  1f,
-                  AndroidMotionEventButton.BUTTON_PRIMARY,
-                  AndroidMotionEventButton.BUTTON_PRIMARY);
                 Task.Delay(delayStep, cancellationToken).Wait();
-            }
 
-            control.InjectTouchEvent(
-             AndroidMotionEventAction.ACTION_UP,
-             pointerId,
-             new Rectangle(x2, y2, screenSize.Width, screenSize.Height),
-             0f,
-             AndroidMotionEventButton.BUTTON_PRIMARY,
-             AndroidMotionEventButton.None);
+                int times = Math.Max(1, duration / delayStep);
+                int x = (x2 - x1) / times;
+                int y = (y2 - y1) / times;
+                for (int i = 1; i < times; i++)
+                {
+                    lastX = x1 + x * i;
+                    lastY = y1 + y * i;
+                    control.InjectTouchEvent(
+                      AndroidMotionEventAction.ACTION_MOVE,
+                      pointerId,
+                      new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                      1f,
+                      AndroidMotionEventButton.BUTTON_PRIMARY,
+                      AndroidMotionEventButton.BUTTON_PRIMARY);
+                    Task.Delay(delayStep, cancellationToken).Wait();
+                }
+                lastX = x2;
+                lastY = y2;
+            }
+            finally
+            {
+                // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
+                control.InjectTouchEvent(
+                 AndroidMotionEventAction.ACTION_UP,
+                 pointerId,
+                 new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                 0f,
+                 AndroidMotionEventButton.BUTTON_PRIMARY,
+                 AndroidMotionEventButton.None);
+            }
         }
         /// <summary>
         /// 
@@ -311,30 +348,41 @@ namespace TqkLibrary.Scrcpy
                 AndroidMotionEventButton.BUTTON_PRIMARY,
                 AndroidMotionEventButton.None);
 
-            await Task.Delay(delayStep, cancellationToken);
-
-            int times = Math.Max(1, duration / delayStep);
-            int x = (x2 - x1) / times;
-            int y = (y2 - y1) / times;
-            for (int i = 1; i < times; i++)
+            int lastX = x1, lastY = y1;
+            try
             {
-                control.InjectTouchEvent(
-                      AndroidMotionEventAction.ACTION_MOVE,
-                      pointerId,
-                      new Rectangle(x1 + x * i, y1 + y * i, screenSize.Width, screenSize.Height),
-                      1f,
-                      AndroidMotionEventButton.BUTTON_PRIMARY,
-                      AndroidMotionEventButton.BUTTON_PRIMARY);
                 await Task.Delay(delayStep, cancellationToken);
-            }
 
-            control.InjectTouchEvent(
-                 AndroidMotionEventAction.ACTION_UP,
-                 pointerId,
-                 new Rectangle(x2, y2, screenSize.Width, screenSize.Height),
-                 0f,
-                 AndroidMotionEventButton.BUTTON_PRIMARY,
-                 AndroidMotionEventButton.None);
+                int times = Math.Max(1, duration / delayStep);
+                int x = (x2 - x1) / times;
+                int y = (y2 - y1) / times;
+                for (int i = 1; i < times; i++)
+                {
+                    lastX = x1 + x * i;
+                    lastY = y1 + y * i;
+                    control.InjectTouchEvent(
+                          AndroidMotionEventAction.ACTION_MOVE,
+                          pointerId,
+                          new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                          1f,
+                          AndroidMotionEventButton.BUTTON_PRIMARY,
+                          AndroidMotionEventButton.BUTTON_PRIMARY);
+                    await Task.Delay(delayStep, cancellationToken);
+                }
+                lastX = x2;
+                lastY = y2;
+            }
+            finally
+            {
+                // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
+                control.InjectTouchEvent(
+                     AndroidMotionEventAction.ACTION_UP,
+                     pointerId,
+                     new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                     0f,
+                     AndroidMotionEventButton.BUTTON_PRIMARY,
+                     AndroidMotionEventButton.None);
+            }
         }
         /// <summary>
         /// 
@@ -424,37 +472,48 @@ namespace TqkLibrary.Scrcpy
                 1f,
                 AndroidMotionEventButton.BUTTON_PRIMARY,
                 AndroidMotionEventButton.BUTTON_PRIMARY);
-            Task.Delay(delayStep, cancellationToken).Wait();
-
-            int x = x2 - x1;
-            int y = y2 - y1;
-            double range = Math.Pow((double)(x * x + y * y), 0.5);
-            double duration = 1000 * range / pixelPerSec;
-
-            int times = (int)(duration / delayStep);
-            if (times == 0) times = 1;
-            x /= times;
-            y /= times;
-
-            for (int i = 1; i <= times; i++)
+            int lastX = x1, lastY = y1;
+            try
             {
-                control.InjectTouchEvent(
-                    AndroidMotionEventAction.ACTION_MOVE,
-                    pointerId,
-                    new Rectangle(x1 + x * i, y1 + y * i, screenSize.Width, screenSize.Height),
-                    1f,
-                    AndroidMotionEventButton.BUTTON_PRIMARY,
-                    AndroidMotionEventButton.BUTTON_PRIMARY);
                 Task.Delay(delayStep, cancellationToken).Wait();
-            }
 
-            control.InjectTouchEvent(
-                AndroidMotionEventAction.ACTION_UP,
-                pointerId,
-                new Rectangle(x2, y2, screenSize.Width, screenSize.Height),
-                0f,
-                AndroidMotionEventButton.BUTTON_PRIMARY,
-                AndroidMotionEventButton.None);
+                int x = x2 - x1;
+                int y = y2 - y1;
+                double range = Math.Pow((double)(x * x + y * y), 0.5);
+                double duration = 1000 * range / pixelPerSec;
+
+                int times = (int)(duration / delayStep);
+                if (times == 0) times = 1;
+                x /= times;
+                y /= times;
+
+                for (int i = 1; i <= times; i++)
+                {
+                    lastX = x1 + x * i;
+                    lastY = y1 + y * i;
+                    control.InjectTouchEvent(
+                        AndroidMotionEventAction.ACTION_MOVE,
+                        pointerId,
+                        new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                        1f,
+                        AndroidMotionEventButton.BUTTON_PRIMARY,
+                        AndroidMotionEventButton.BUTTON_PRIMARY);
+                    Task.Delay(delayStep, cancellationToken).Wait();
+                }
+                lastX = x2;
+                lastY = y2;
+            }
+            finally
+            {
+                // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
+                control.InjectTouchEvent(
+                    AndroidMotionEventAction.ACTION_UP,
+                    pointerId,
+                    new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                    0f,
+                    AndroidMotionEventButton.BUTTON_PRIMARY,
+                    AndroidMotionEventButton.None);
+            }
         }
         /// <summary>
         /// 
@@ -481,37 +540,48 @@ namespace TqkLibrary.Scrcpy
                 1f,
                 AndroidMotionEventButton.BUTTON_PRIMARY,
                 AndroidMotionEventButton.BUTTON_PRIMARY);
-            await Task.Delay(delayStep, cancellationToken);
-
-            int x = x2 - x1;
-            int y = y2 - y1;
-            double range = Math.Pow((double)(x * x + y * y), 0.5);
-            double duration = 1000 * range / pixelPerSec;
-
-            int times = (int)(duration / delayStep);
-            if (times == 0) times = 1;
-            x /= times;
-            y /= times;
-
-            for (int i = 1; i <= times; i++)
+            int lastX = x1, lastY = y1;
+            try
             {
-                control.InjectTouchEvent(
-                    AndroidMotionEventAction.ACTION_MOVE,
-                    pointerId,
-                    new Rectangle(x1 + x * i, y1 + y * i, screenSize.Width, screenSize.Height),
-                    1f,
-                    AndroidMotionEventButton.BUTTON_PRIMARY,
-                    AndroidMotionEventButton.BUTTON_PRIMARY);
                 await Task.Delay(delayStep, cancellationToken);
-            }
 
-            control.InjectTouchEvent(
-                AndroidMotionEventAction.ACTION_UP,
-                pointerId,
-                new Rectangle(x2, y2, screenSize.Width, screenSize.Height),
-                0f,
-                AndroidMotionEventButton.BUTTON_PRIMARY,
-                AndroidMotionEventButton.None);
+                int x = x2 - x1;
+                int y = y2 - y1;
+                double range = Math.Pow((double)(x * x + y * y), 0.5);
+                double duration = 1000 * range / pixelPerSec;
+
+                int times = (int)(duration / delayStep);
+                if (times == 0) times = 1;
+                x /= times;
+                y /= times;
+
+                for (int i = 1; i <= times; i++)
+                {
+                    lastX = x1 + x * i;
+                    lastY = y1 + y * i;
+                    control.InjectTouchEvent(
+                        AndroidMotionEventAction.ACTION_MOVE,
+                        pointerId,
+                        new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                        1f,
+                        AndroidMotionEventButton.BUTTON_PRIMARY,
+                        AndroidMotionEventButton.BUTTON_PRIMARY);
+                    await Task.Delay(delayStep, cancellationToken);
+                }
+                lastX = x2;
+                lastY = y2;
+            }
+            finally
+            {
+                // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
+                control.InjectTouchEvent(
+                    AndroidMotionEventAction.ACTION_UP,
+                    pointerId,
+                    new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                    0f,
+                    AndroidMotionEventButton.BUTTON_PRIMARY,
+                    AndroidMotionEventButton.None);
+            }
         }
         /// <summary>
         /// 
