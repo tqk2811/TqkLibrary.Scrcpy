@@ -22,7 +22,7 @@ private:
 	//need delete
 	AudioDecoder* _audioDecoder{ nullptr };
 	SocketWrapper* _audioSock{ nullptr };
-	HANDLE _mtx_waitNextFrame{ INVALID_HANDLE_VALUE };
+	HANDLE _mtx_waitNextFrame{ NULL };
 
 
 
@@ -31,7 +31,7 @@ private:
 
 	bool _isStopMainLoop = false;
 	DWORD _threadId{ 0 };
-	HANDLE _threadHandle{ INVALID_HANDLE_VALUE };
+	HANDLE _threadHandle{ NULL };
 	static DWORD WINAPI MyThreadFunction(LPVOID lpParam);
 };
 #endif

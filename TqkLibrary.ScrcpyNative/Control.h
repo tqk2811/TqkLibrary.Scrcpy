@@ -19,7 +19,7 @@ private:
 	BYTE* _buffer{ nullptr };
 	
 	//need close
-	HANDLE _threadHandle{ INVALID_HANDLE_VALUE };
+	HANDLE _threadHandle{ NULL };
 
 	
 	DWORD _threadId{ 0 };

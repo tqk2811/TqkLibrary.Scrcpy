@@ -188,7 +188,7 @@ void Scrcpy::UhdiOutputCallback(UINT16 id, UINT16 size, const BYTE* buff) {
 INT64 Scrcpy::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, INT32 outSampleRate, INT32 outSampleFmt, INT64 last_pts, DWORD waitFrameTime, INT32* outBytesWritten)
 {
 	INT64 result = -1;
-	HANDLE waitHandle = INVALID_HANDLE_VALUE;
+	HANDLE waitHandle = NULL;
 
 	_mutex.lock();
 	if (this->_scrcpyInstance != nullptr &&
@@ -200,7 +200,7 @@ INT64 Scrcpy::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, 
 	}
 	_mutex.unlock();
 
-	if (result < 0 && waitFrameTime > 0 && waitHandle != INVALID_HANDLE_VALUE)
+	if (result < 0 && waitFrameTime > 0 && waitHandle != NULL)
 	{
 		auto ret = WaitForSingleObject(waitHandle, waitFrameTime);
 		if (ret == WAIT_OBJECT_0)
@@ -221,7 +221,7 @@ INT64 Scrcpy::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, 
 INT64 Scrcpy::ReadAudioFrame(AVFrame* pFrame, INT64 last_pts, DWORD waitFrameTime)
 {
 	INT64 result = -1;
-	HANDLE waitHandle = INVALID_HANDLE_VALUE;
+	HANDLE waitHandle = NULL;
 
 	_mutex.lock();
 	if (this->_scrcpyInstance != nullptr &&
@@ -235,7 +235,7 @@ INT64 Scrcpy::ReadAudioFrame(AVFrame* pFrame, INT64 last_pts, DWORD waitFrameTim
 	_mutex.unlock();
 
 
-	if (result < 0 && waitFrameTime > 0 && waitHandle != INVALID_HANDLE_VALUE)
+	if (result < 0 && waitFrameTime > 0 && waitHandle != NULL)
 	{
 		auto ret = WaitForSingleObject(waitHandle, waitFrameTime);
 		if (ret == WAIT_OBJECT_0)

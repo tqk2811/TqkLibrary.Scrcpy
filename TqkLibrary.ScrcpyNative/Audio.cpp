@@ -10,8 +10,10 @@ Audio::~Audio() {
 	if (this->_audioDecoder)
 		delete this->_audioDecoder;
 	delete this->_audioSock;
-	CloseHandle(this->_threadHandle);
-	CloseHandle(this->_mtx_waitNextFrame);
+	if (this->_threadHandle != NULL)
+		CloseHandle(this->_threadHandle);
+	if (this->_mtx_waitNextFrame != NULL)
+		CloseHandle(this->_mtx_waitNextFrame);
 }
 void Audio::Start() {
 	//
@@ -27,12 +29,12 @@ void Audio::Start() {
 void Audio::Stop() {
 	this->_audioSock->Stop();
 	this->_isStopMainLoop = true;
-	if (this->_threadHandle != INVALID_HANDLE_VALUE)
+	if (this->_threadHandle != NULL)
 		WaitForSingleObject(this->_threadHandle, INFINITE);
 }
 bool Audio::Init() {
 	this->_mtx_waitNextFrame = CreateEvent(NULL, TRUE, FALSE, NULL);
-	if (this->_mtx_waitNextFrame == INVALID_HANDLE_VALUE)
+	if (this->_mtx_waitNextFrame == NULL)
 		return false;
 
 	return this->_audioSock->ChangeBlockMode(true);

@@ -42,13 +42,6 @@
 - Vì sao nên làm: `ListSupportAsync(..., token)` hứa huỷ được nhưng thực tế không.
 - Ngày ghi: 2026-11-30.
 
-### [Vừa] `Stop` treo vĩnh viễn khi thread chưa từng được tạo
-
-- Vấn đề: `_threadHandle` khởi tạo bằng `INVALID_HANDLE_VALUE`, mà giá trị này chính là pseudo-handle của process hiện tại; `Video/Audio/Control::Stop` gọi `WaitForSingleObject(INVALID_HANDLE_VALUE, INFINITE)` nếu `Start` chưa chạy, tức chờ chính process kết thúc.
-- Vị trí: `TqkLibrary.ScrcpyNative/Video.cpp:37-42`, `TqkLibrary.ScrcpyNative/Audio.cpp:27-32`, `TqkLibrary.ScrcpyNative/Control.cpp:32-37`, đường gặp: `TqkLibrary.ScrcpyNative/ScrcpyInstance.cpp:35-43`
-- Vì sao: `Init` của video/audio lỗi thì `ScrcpyInstance::Connect` trả false, `delete instance` gọi `Stop` trên thread chưa start, treo `Connect` (đang giữ `_mutex_instance`). Sửa: khởi tạo handle bằng `NULL` và kiểm `!= NULL`; `CreateEvent` lỗi cũng trả `NULL` chứ không phải `INVALID_HANDLE_VALUE`.
-- Ngày ghi: 2026-11-30
-
 ### [Vừa] `Scroll(Point, ...)`/`ScrollPercent` đảo tham số cuộn dọc và ngang
 
 - Vấn đề: Hai overload nhận `(hScroll, vScroll)` rồi gọi `Scroll(x, y, hScroll, vScroll)`, trong khi chữ ký đích là `(x, y, vScroll, hScroll)`.
@@ -97,13 +90,6 @@
 - Vị trí: `TqkLibrary.Scrcpy/ListSupport/ScrcpyServerListSupport.cs`, `TqkLibrary.Scrcpy/Control/ScrcpyControlHelper.cs`.
 - Vì sao nên làm: các phần này dễ vỡ khi cập nhật phiên bản scrcpy server.
 - Ngày ghi: 2026-11-30.
-
-### [Thấp] `delete` thay vì `delete[]` cho buffer control
-
-- Vấn đề: `_buffer = new BYTE[...]` nhưng hủy bằng `delete this->_buffer`.
-- Vị trí: `TqkLibrary.ScrcpyNative/Control.cpp:17-20`
-- Vì sao: undefined behavior theo chuẩn C++. Sửa: `delete[]`.
-- Ngày ghi: 2026-11-30
 
 ### [Thấp] `Random` static dùng chung nhiều thread trong helper control
 

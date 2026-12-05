@@ -17,7 +17,8 @@ Control::Control(Scrcpy* scrcpy, SOCKET sock) {
 Control::~Control() {
 	delete this->_sockControl;
 	delete[] this->_buffer;
-	CloseHandle(this->_threadHandle);
+	if (this->_threadHandle != NULL)
+		CloseHandle(this->_threadHandle);
 }
 void Control::Start() {
 	this->_threadHandle =
@@ -32,7 +33,7 @@ void Control::Start() {
 void Control::Stop() {
 	this->_sockControl->Stop();
 	this->_isStop = true;
-	if (this->_threadHandle != INVALID_HANDLE_VALUE)
+	if (this->_threadHandle != NULL)
 		WaitForSingleObject(this->_threadHandle, INFINITE);
 }
 DWORD WINAPI Control::MyThreadFunction(LPVOID lpParam) {

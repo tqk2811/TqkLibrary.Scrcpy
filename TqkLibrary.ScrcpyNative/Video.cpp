@@ -18,8 +18,10 @@ Video::~Video() {
 		delete this->_videoDecoder;
 	if (this->_videoSock)
 		delete this->_videoSock;
-	CloseHandle(this->_threadHandle);
-	CloseHandle(this->_mtx_waitFirstFrame);
+	if (this->_threadHandle != NULL)
+		CloseHandle(this->_threadHandle);
+	if (this->_mtx_waitFirstFrame != NULL)
+		CloseHandle(this->_mtx_waitFirstFrame);
 }
 
 void Video::Start() {
@@ -37,14 +39,14 @@ void Video::Start() {
 void Video::Stop() {
 	this->_videoSock->Stop();
 	this->_isStopMainLoop = true;
-	if (this->_threadHandle != INVALID_HANDLE_VALUE)
+	if (this->_threadHandle != NULL)
 		WaitForSingleObject(this->_threadHandle, INFINITE);
 }
 
 bool Video::Init() {
 	//first bool is true for manual reset else auto reset, second bool is initially signaled
 	this->_mtx_waitFirstFrame = CreateEvent(NULL, TRUE, FALSE, NULL);
-	if (this->_mtx_waitFirstFrame == INVALID_HANDLE_VALUE)
+	if (this->_mtx_waitFirstFrame == NULL)
 		return false;
 
 	return this->_videoSock->ChangeBlockMode(true);

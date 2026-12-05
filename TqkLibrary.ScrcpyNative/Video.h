@@ -28,13 +28,13 @@ private:
 	VideoDecoder* _videoDecoder{ nullptr };
 	SocketWrapper* _videoSock{ nullptr };
 
-	HANDLE _mtx_waitFirstFrame{ INVALID_HANDLE_VALUE };
+	HANDLE _mtx_waitFirstFrame{ NULL };
 
 	void threadStart();
 
 	bool _isStopMainLoop = false;
 	DWORD _threadId{ 0 };
-	HANDLE _threadHandle{ INVALID_HANDLE_VALUE };
+	HANDLE _threadHandle{ NULL };
 	static DWORD WINAPI MyThreadFunction(LPVOID lpParam);
 };
 
