@@ -339,6 +339,8 @@ namespace TqkLibrary.Scrcpy
             return socket.Handle; // C# retains ownership; C++ reads only
         }
 
+        private const int AdbSyncTimeoutMs = 60000;
+
         private static int RunAdbSync(string adbPath, string arguments)
         {
             try
@@ -350,7 +352,13 @@ namespace TqkLibrary.Scrcpy
                     CreateNoWindow = true,
                 };
                 p.Start();
-                p.WaitForExit();
+                // A hung adb (offline device, stuck push) must not block Connect/PushServer - and through
+                // countdownEvent also Dispose - forever.
+                if (!p.WaitForExit(AdbSyncTimeoutMs))
+                {
+                    try { p.Kill(); } catch { }
+                    return -1;
+                }
                 return p.ExitCode;
             }
             catch { return -1; }

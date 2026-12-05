@@ -14,13 +14,6 @@
 - Vì sao nên làm: người dùng không phân biệt được ảnh thật với ảnh lỗi (vd dò ảnh bị sai âm thầm).
 - Ngày ghi: 2026-11-30.
 
-### [Vừa] Các lệnh adb đồng bộ chờ không giới hạn
-
-- Vấn đề: `RunAdbSync` gọi `WaitForExit()` không timeout; adb treo (thiết bị offline, `adb push` kẹt) thì `Connect`/`PushServer` treo vĩnh viễn, `Dispose` chờ theo qua `countdownEvent.Wait()`.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:304-319`.
-- Vì sao nên làm: cùng hậu quả với mục accept ở trên nhưng ở bước adb; cần timeout + kill process.
-- Ngày ghi: 2026-11-30.
-
 ### [Vừa] `CancellationToken` của `AdbHelper` không có tác dụng thật
 
 - Vấn đề: `PushServerAsync`/`RunServerWithAdbAsync` `await` đọc hết stdout/stderr (không nhận token) TRƯỚC khi `WaitForExitAsync(token)`, nên huỷ không dừng được khi process còn chạy; huỷ xong cũng không kill process. Tương tự `QueryScreenSizeViaAdbAsync` chỉ truyền token cho `Task.Run`.
