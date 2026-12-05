@@ -352,7 +352,7 @@ namespace TqkLibrary.Scrcpy
                 new Rectangle(x1, y1, screenSize.Width, screenSize.Height),
                 1f,
                 AndroidMotionEventButton.BUTTON_PRIMARY,
-                AndroidMotionEventButton.None);
+                AndroidMotionEventButton.BUTTON_PRIMARY);
 
             int lastX = x1, lastY = y1;
             try
