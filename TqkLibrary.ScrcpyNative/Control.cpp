@@ -16,7 +16,7 @@ Control::Control(Scrcpy* scrcpy, SOCKET sock) {
 
 Control::~Control() {
 	delete this->_sockControl;
-	delete this->_buffer;
+	delete[] this->_buffer;
 	CloseHandle(this->_threadHandle);
 }
 void Control::Start() {
