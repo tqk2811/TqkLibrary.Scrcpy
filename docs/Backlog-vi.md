@@ -1,12 +1,5 @@
 # Backlog
 
-### [Vừa] `GetScreenShot` bỏ qua kết quả native, trả bitmap trắng khi lỗi
-
-- Vấn đề: giá trị `bool` của `NativeWrapper.ScrcpyGetScreenShot` bị bỏ qua; native từ chối (sai `lineSize`, chưa có frame) thì vẫn trả về một `Bitmap` trống thay vì `null`. Ngoài ra nếu có exception giữa `LockBits` và `UnlockBits` thì `bitmap` bị rò (không có `try/finally`).
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:390-415`.
-- Vì sao nên làm: người dùng không phân biệt được ảnh thật với ảnh lỗi (vd dò ảnh bị sai âm thầm).
-- Ngày ghi: 2026-11-30.
-
 ### [Vừa] `CancellationToken` của `AdbHelper` không có tác dụng thật
 
 - Vấn đề: `PushServerAsync`/`RunServerWithAdbAsync` `await` đọc hết stdout/stderr (không nhận token) TRƯỚC khi `WaitForExitAsync(token)`, nên huỷ không dừng được khi process còn chạy; huỷ xong cũng không kill process. Tương tự `QueryScreenSizeViaAdbAsync` chỉ truyền token cho `Task.Run`.

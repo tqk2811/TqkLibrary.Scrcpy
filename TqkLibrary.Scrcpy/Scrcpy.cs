@@ -425,7 +425,7 @@ namespace TqkLibrary.Scrcpy
         /// 
         /// </summary>
         /// <param name="swsFlag"></param>
-        /// <returns><see cref="Bitmap"/></returns>
+        /// <returns><see cref="Bitmap"/>, or null when no frame is available or the native capture fails</returns>
         /// <exception cref="ObjectDisposedException"></exception>
         public Bitmap? GetScreenShot(SwsFlag swsFlag = SwsFlag.SWS_FAST_BILINEAR)
         {
@@ -446,30 +446,41 @@ namespace TqkLibrary.Scrcpy
                     Size fix_size = new Size(width, size.Height);
 
                     Bitmap bitmap = new Bitmap(fix_size.Width, fix_size.Height, PixelFormat.Format32bppArgb);
-                    BitmapData bitmapData = bitmap.LockBits(new Rectangle(0, 0, fix_size.Width, fix_size.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-
-                    //ARGB only
-                    NativeWrapper.ScrcpyGetScreenShot(
-                        _handle,
-                        bitmapData.Scan0,
-                        fix_size.Width * fix_size.Height * 4,
-                        size.Width,
-                        size.Height,
-                        fix_size.Width * 4,
-                        swsFlag
-                        );
-
-                    bitmap.UnlockBits(bitmapData);
-
-                    if (size.Width != fix_size.Width)
+                    bool isOk = false;
+                    try
                     {
-                        Bitmap original_bitmap = bitmap.Clone(new Rectangle(0, 0, size.Width, size.Height), PixelFormat.Format32bppArgb);
-                        bitmap.Dispose();
-                        return original_bitmap;
+                        bool captured;
+                        BitmapData bitmapData = bitmap.LockBits(new Rectangle(0, 0, fix_size.Width, fix_size.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+                        try
+                        {
+                            //ARGB only
+                            captured = NativeWrapper.ScrcpyGetScreenShot(
+                                _handle,
+                                bitmapData.Scan0,
+                                fix_size.Width * fix_size.Height * 4,
+                                size.Width,
+                                size.Height,
+                                fix_size.Width * 4,
+                                swsFlag
+                                );
+                        }
+                        finally
+                        {
+                            bitmap.UnlockBits(bitmapData);
+                        }
+                        // Native refused (no frame yet, line size mismatch): the bitmap is blank, not a screenshot.
+                        if (!captured) return null;
+
+                        if (size.Width != fix_size.Width)
+                        {
+                            return bitmap.Clone(new Rectangle(0, 0, size.Width, size.Height), PixelFormat.Format32bppArgb);
+                        }
+                        isOk = true;
+                        return bitmap;
                     }
-                    else
+                    finally
                     {
-                        return bitmap;//blank
+                        if (!isOk) bitmap.Dispose();
                     }
                 }
                 finally
