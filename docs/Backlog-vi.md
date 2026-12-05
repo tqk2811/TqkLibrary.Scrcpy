@@ -21,13 +21,6 @@
 - Vì sao: ném `DivideByZeroException` sau khi đã gửi ACTION_DOWN, ngón tay ảo bị kẹt trên màn hình. Sửa: kiểm tham số đầu hàm, `times = Math.Max(1, ...)`.
 - Ngày ghi: 2026-11-30
 
-### [Vừa] `ScrcpyAudioStream.Read` gọi native không giữ `countdownEvent`
-
-- Vấn đề: `NativeWrapper.ScrcpyReadAudioRaw(_scrcpy.Handle, ...)` chạy ngoài cơ chế `TryAddCount/Signal` mà mọi lệnh native khác dùng, và có thể chờ tới 100 ms trong native.
-- Vị trí: `TqkLibrary.Scrcpy/ScrcpyAudioStream.cs:90-99`
-- Vì sao: `Dispose` trên thread khác gọi `ScrcpyFree` trong lúc đang đọc là use-after-free. Sửa: thêm hàm internal trong `Scrcpy` bọc lời gọi bằng `countdownEvent` như `SendControl`.
-- Ngày ghi: 2026-11-30
-
 ### [Vừa] Audio chỉ giữ một frame mới nhất, đọc chậm là mất mẫu
 
 - Vấn đề: `AudioDecoder` giữ duy nhất `_decoding_frame`; `ReadAudioRaw` chỉ trả frame có `pts > last_pts`, frame giải mã giữa hai lần đọc bị ghi đè.

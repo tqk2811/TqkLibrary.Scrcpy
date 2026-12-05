@@ -86,17 +86,16 @@ namespace TqkLibrary.Scrcpy
                 if (!_scrcpy.IsConnected)
                     return 0;
 
-                int bytesWritten = 0;
-                long newPts = NativeWrapper.ScrcpyReadAudioRaw(
-                    _scrcpy.Handle,
+                if (!_scrcpy.TryReadAudioRaw(
                     _internalBuffer,
-                    _internalBuffer.Length,
                     Channels,
                     SampleRate,
                     (int)Format,
                     _lastPts,
                     100,
-                    ref bytesWritten);
+                    out long newPts,
+                    out int bytesWritten))
+                    return 0;// disposed
 
                 if (newPts >= 0 && bytesWritten > 0)
                 {

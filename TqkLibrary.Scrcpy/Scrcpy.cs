@@ -605,6 +605,31 @@ namespace TqkLibrary.Scrcpy
             return result;
         }
 
+        /// <summary>
+        /// Native ScrcpyReadAudioRaw guarded by <see cref="countdownEvent"/> so Dispose cannot free the
+        /// native handle while a read (which may wait up to <paramref name="waitFrameTime"/> ms) is running.
+        /// </summary>
+        /// <returns>false if this instance is disposed/disposing; otherwise true and <paramref name="pts"/>
+        /// holds the native result.</returns>
+        internal bool TryReadAudioRaw(byte[] buffer, int outNbChannels, int outSampleRate, int outSampleFmt,
+            long lastPts, uint waitFrameTime, out long pts, out int bytesWritten)
+        {
+            pts = -1;
+            bytesWritten = 0;
+            if (!countdownEvent.SafeTryAddCount())
+                return false;
+            try
+            {
+                pts = NativeWrapper.ScrcpyReadAudioRaw(_handle, buffer, buffer.Length, outNbChannels, outSampleRate,
+                    outSampleFmt, lastPts, waitFrameTime, ref bytesWritten);
+                return true;
+            }
+            finally
+            {
+                countdownEvent.Signal();
+            }
+        }
+
         internal bool IsNewFrame(ref long pts)
         {
             bool result = false;
