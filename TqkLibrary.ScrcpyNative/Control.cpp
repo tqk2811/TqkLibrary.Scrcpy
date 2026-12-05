@@ -94,9 +94,12 @@ void Control::threadStart() {
 		{
 			if (this->_sockControl->ReadAll(this->_buffer, 4) != 4)
 				return;
-			UINT16 id = sc_read16be(&_buffer[1]);
-			UINT16 size = sc_read16be(&_buffer[3]);
-			this->scrcpy->UhdiOutputCallback(id, size, &this->_buffer[5]);
+			// Format after the type byte: id (u16 BE), size (u16 BE), data[size]
+			UINT16 id = sc_read16be(&_buffer[0]);
+			UINT16 size = sc_read16be(&_buffer[2]);
+			if (size != 0 && this->_sockControl->ReadAll(this->_buffer, size) != size)
+				return;
+			this->scrcpy->UhdiOutputCallback(id, size, this->_buffer);
 			break;
 		}
 		default:

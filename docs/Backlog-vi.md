@@ -1,12 +1,5 @@
 # Backlog
 
-### [Cao] Đọc sai gói `DEVICE_MSG_TYPE_UHID_OUTPUT`, lệch luồng control
-
-- Vấn đề: Đọc 4 byte vào `_buffer[0..3]` nhưng lấy `id` từ `_buffer[1..2]`, `size` từ `_buffer[3..4]` (byte 4 là rác cũ) và không đọc `size` byte payload; callback nhận con trỏ `&_buffer[5]` chứa dữ liệu cũ.
-- Vị trí: `TqkLibrary.ScrcpyNative/Control.cpp:90-98`
-- Vì sao: đúng định dạng là `id(2 BE) size(2 BE) data(size)`; payload còn trong socket bị hiểu là type của gói sau, làm hỏng mọi gói clipboard tiếp theo và có thể dẫn tới tràn buffer ở mục trên. Sửa: `id=read16be(_buffer)`, `size=read16be(_buffer+2)`, rồi `ReadAll(_buffer, size)`.
-- Ngày ghi: 2026-11-30
-
 ### [Cao] `ReadAudioRaw` với định dạng planar ghi ra vùng nhớ rác
 
 - Vấn đề: `swr_convert(swr, &out_ptr, ...)` chỉ truyền một con trỏ đầu ra, nhưng `AVSampleFormat` public cho chọn `S16P/FLTP/...`; với định dạng planar và >1 kênh, swr đọc `out[1..]` từ stack rác rồi ghi vào đó.
