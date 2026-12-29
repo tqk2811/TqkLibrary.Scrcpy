@@ -40,14 +40,14 @@ namespace TqkLibrary.Scrcpy
         public string DeviceName => _deviceName;
 
         /// <summary>
-        /// 
+        /// true while a session is active; false when disconnected or disposed.
         /// </summary>
         public bool IsConnected
         {
             get
             {
                 bool result = false;
-                if (countdownEvent.TryAddCount())
+                if (countdownEvent.SafeTryAddCount())
                 {
                     result = NativeWrapper.IsHaveScrcpyInstance(_handle);
                     countdownEvent.Signal();
