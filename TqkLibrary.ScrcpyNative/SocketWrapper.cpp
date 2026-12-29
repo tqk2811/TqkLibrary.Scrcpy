@@ -25,16 +25,27 @@ int SocketWrapper::ReadAll(BYTE* buff, int length) {
 #endif
 	return result;
 }
-int SocketWrapper::Write(const BYTE* buff, int length) {
-	int result = send(this->_sock, (const char*)buff, length, NULL);//MSG_OOB
+bool SocketWrapper::TryWrite(const BYTE* buff, int length) {
+	// The socket stays in blocking mode for the read thread, so poll for room instead of
+	// letting send() wait for the device to drain the buffer.
+	fd_set writeSet;
+	FD_ZERO(&writeSet);
+	FD_SET(this->_sock, &writeSet);
+	timeval noWait{ 0, 0 };
+	if (select(0, nullptr, &writeSet, nullptr, &noWait) != 1)
+		return false;
+
+	int result = send(this->_sock, (const char*)buff, length, 0);
+	if (result == length)
+		return true;
+
 #if _DEBUG
-	if (result == SOCKET_ERROR)
-	{
-		int err = WSAGetLastError();
-		printf("SocketWrapper::Write error code %d\r\n", err);
-	}
+	printf("SocketWrapper::TryWrite sent %d/%d, error code %d\r\n", result, length, WSAGetLastError());
 #endif
-	return result;
+	// Send timeout or error: part of the message may already be queued, so anything sent
+	// after it would be misparsed by the device. Drop the connection.
+	this->Stop();
+	return false;
 }
 
 void SocketWrapper::Stop() {
@@ -67,6 +78,13 @@ bool SocketWrapper::ChangeBlockMode(bool isBlock) {
 }
 bool SocketWrapper::ChangeBufferSize(int sizeInByte) {
 	return setsockopt(this->_sock, SOL_SOCKET, SO_RCVBUF, (LPCSTR)&sizeInByte, sizeof(int)) != SOCKET_ERROR;
+}
+
+bool SocketWrapper::ChangeSendBufferSize(int sizeInByte) {
+	return setsockopt(this->_sock, SOL_SOCKET, SO_SNDBUF, (LPCSTR)&sizeInByte, sizeof(int)) != SOCKET_ERROR;
+}
+bool SocketWrapper::ChangeSendTimeout(DWORD milliseconds) {
+	return setsockopt(this->_sock, SOL_SOCKET, SO_SNDTIMEO, (LPCSTR)&milliseconds, sizeof(DWORD)) != SOCKET_ERROR;
 }
 
 bool SocketWrapper::ReadPackage(AVPacket* packet) {

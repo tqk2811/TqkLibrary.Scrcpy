@@ -18,9 +18,13 @@ public:
 	void StopAndJoin(HANDLE thread);
 	void CancelPending();
 	int ReadAll(BYTE* buff, int length);
-	int Write(const BYTE* buff, int length);
+	// Queues the whole buffer in the socket send buffer, or returns false without sending anything
+	// when that buffer is full. Callers must serialize calls.
+	bool TryWrite(const BYTE* buff, int length);
 	bool ChangeBlockMode(bool isBlock);
 	bool ChangeBufferSize(int sizeInByte = PACKET_BUFFER_SIZE);
+	bool ChangeSendBufferSize(int sizeInByte);
+	bool ChangeSendTimeout(DWORD milliseconds);
 	bool ReadPackage(AVPacket* packet);
 	// Reads the 4 bytes that start a stream: a codec id, or one of STREAM_ID_*.
 	// false if the connection ended before that.
