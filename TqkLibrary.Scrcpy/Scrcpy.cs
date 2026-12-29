@@ -260,9 +260,6 @@ namespace TqkLibrary.Scrcpy
             string ScrcpyServerAndroidPath)
         {
             ScrcpyDeployConfig deployConfig = config.DeployConfig;
-            bool isVideo = nativeConfig.IsVideo;
-            bool isAudio = nativeConfig.IsAudio;
-            bool isControl = nativeConfig.IsControl;
             int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
 
             // adb setup
@@ -271,6 +268,31 @@ namespace TqkLibrary.Scrcpy
                 return false;
             if (RunAdbSync(deployConfig.AdbPath, $"-s {DeviceId} reverse {scidPrefix} tcp:{port}") != 0)
                 return false;
+
+            bool connected = false;
+            try
+            {
+                connected = StartServerAndConnect(config, ref nativeConfig, listener, ScrcpyServerAndroidPath);
+                return connected;
+            }
+            finally
+            {
+                // RunAdbSync never throws, so neither the result nor an exception in flight is masked.
+                if (!connected)
+                    RunAdbSync(deployConfig.AdbPath, $"-s {DeviceId} reverse --remove {scidPrefix}", ReverseCleanupTimeoutMs);
+            }
+        }
+
+        private bool StartServerAndConnect(
+            ScrcpyConfig config,
+            ref ScrcpyNativeConfig nativeConfig,
+            System.Net.Sockets.TcpListener listener,
+            string ScrcpyServerAndroidPath)
+        {
+            ScrcpyDeployConfig deployConfig = config.DeployConfig;
+            bool isVideo = nativeConfig.IsVideo;
+            bool isAudio = nativeConfig.IsAudio;
+            bool isControl = nativeConfig.IsControl;
 
             // Start scrcpy server process
             Process? serverProcess = StartAdbProcess(deployConfig.AdbPath,
@@ -366,8 +388,12 @@ namespace TqkLibrary.Scrcpy
         }
 
         private const int AdbSyncTimeoutMs = 60000;
+        // Best-effort cleanup after a failed connect, often because the device is gone: do not make
+        // the caller (or a Dispose waiting for Connect) wait the full adb timeout again.
+        private const int ReverseCleanupTimeoutMs = 5000;
 
-        private static int RunAdbSync(string adbPath, string arguments)
+        /// <returns>adb's exit code, or -1 when it could not run or timed out. Never throws.</returns>
+        private static int RunAdbSync(string adbPath, string arguments, int timeoutMs = AdbSyncTimeoutMs)
         {
             try
             {
@@ -380,7 +406,7 @@ namespace TqkLibrary.Scrcpy
                 p.Start();
                 // A hung adb (offline device, stuck push) must not block Connect/PushServer - and through
                 // countdownEvent also Dispose - forever.
-                if (!p.WaitForExit(AdbSyncTimeoutMs))
+                if (!p.WaitForExit(timeoutMs))
                 {
                     try { p.Kill(); } catch { }
                     return -1;
