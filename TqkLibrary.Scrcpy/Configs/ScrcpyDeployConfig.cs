@@ -49,10 +49,12 @@ namespace TqkLibrary.Scrcpy.Configs
         public bool ForcePush { get; set; } = true;
 
         /// <summary>
-        /// Time in milliseconds to wait for the device to connect before giving up.<br></br>
-        /// Default: 3000
+        /// Time in milliseconds to wait for the device to connect before giving up, counted from the
+        /// moment the server is launched. Zero or negative sets no deadline for the server to connect.
+        /// In both cases connecting fails early when the server process exits.<br></br>
+        /// Default: 10000
         /// </summary>
-        public int ConnectionTimeout { get; set; } = 3000;
+        public int ConnectionTimeout { get; set; } = 10000;
 
         /// <summary>
         /// <see cref="ScrcpyServerAndroidPath"/> with <c>{ver}</c> resolved — the real path on the device.

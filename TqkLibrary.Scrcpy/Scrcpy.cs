@@ -15,6 +15,7 @@ using TqkLibrary.Scrcpy.Configs;
 using TqkLibrary.Scrcpy.ListSupport;
 using TqkLibrary.Scrcpy.Helpers;
 using TqkLibrary.Scrcpy.Enums;
+using TqkLibrary.Scrcpy.Exceptions;
 using System.IO;
 
 namespace TqkLibrary.Scrcpy
@@ -301,16 +302,16 @@ namespace TqkLibrary.Scrcpy
                 return false;
 
             // Accept connections in order: video → audio → control
-            // ReceiveTimeout does not apply to Accept, so the deadline is enforced with Poll.
+            // ReceiveTimeout does not apply to Accept, so AcceptSocket polls.
             int connectionTimeout = nativeConfig.ConnectionTimeout;
             Stopwatch acceptWatch = Stopwatch.StartNew();
             System.Net.Sockets.Socket? videoSock = null, audioSock = null, controlSock = null;
             System.Net.Sockets.Socket? firstSock = null;
             try
             {
-                if (isVideo) { videoSock = AcceptSocket(listener, connectionTimeout, acceptWatch); firstSock = videoSock; }
-                if (isAudio) { audioSock = AcceptSocket(listener, connectionTimeout, acceptWatch); firstSock ??= audioSock; }
-                if (isControl) { controlSock = AcceptSocket(listener, connectionTimeout, acceptWatch); firstSock ??= controlSock; }
+                if (isVideo) { videoSock = AcceptSocket(listener, serverProcess, connectionTimeout, acceptWatch); firstSock = videoSock; }
+                if (isAudio) { audioSock = AcceptSocket(listener, serverProcess, connectionTimeout, acceptWatch); firstSock ??= audioSock; }
+                if (isControl) { controlSock = AcceptSocket(listener, serverProcess, connectionTimeout, acceptWatch); firstSock ??= controlSock; }
                 if (connectionTimeout > 0) firstSock!.ReceiveTimeout = connectionTimeout;
             }
             catch
@@ -365,19 +366,38 @@ namespace TqkLibrary.Scrcpy
 
         /// <summary>
         /// Accepts one connection, waiting at most until <paramref name="timeoutMs"/> has elapsed on
-        /// <paramref name="watch"/> (shared by all accepts of one connect). Non-positive timeout waits forever.
+        /// <paramref name="watch"/> (shared by all accepts of one connect). A non-positive timeout sets no
+        /// deadline. Either way the wait ends early once <paramref name="serverProcess"/> has exited.
         /// </summary>
         /// <exception cref="TimeoutException">No connection arrived before the deadline.</exception>
-        private static System.Net.Sockets.Socket AcceptSocket(System.Net.Sockets.TcpListener listener, int timeoutMs, Stopwatch watch)
+        /// <exception cref="ScrcpyException">The server process exited without connecting.</exception>
+        private static System.Net.Sockets.Socket AcceptSocket(
+            System.Net.Sockets.TcpListener listener, Process serverProcess, int timeoutMs, Stopwatch watch)
         {
-            if (timeoutMs > 0)
+            while (true)
             {
-                long remainingMs = Math.Max(0, timeoutMs - watch.ElapsedMilliseconds);
-                int remainingMicroseconds = (int)Math.Min(int.MaxValue, remainingMs * 1000);
-                if (!listener.Server.Poll(remainingMicroseconds, System.Net.Sockets.SelectMode.SelectRead))
+                // Read before polling: a connection made just before the process exited is then still
+                // picked up by one more poll instead of being reported as a dead server.
+                bool isExited = HasExited(serverProcess);
+                long sliceMs = AcceptPollSliceMs;
+                if (timeoutMs > 0)
+                    sliceMs = Math.Min(sliceMs, Math.Max(0, timeoutMs - watch.ElapsedMilliseconds));
+
+                if (listener.Server.Poll((int)sliceMs * 1000, System.Net.Sockets.SelectMode.SelectRead))
+                    return listener.AcceptSocket();
+                if (isExited)
+                    throw new ScrcpyException("The scrcpy server process exited before connecting");
+                if (timeoutMs > 0 && watch.ElapsedMilliseconds >= timeoutMs)
                     throw new TimeoutException("Timed out waiting for the scrcpy server to connect");
             }
-            return listener.AcceptSocket();
+        }
+
+        private const int AcceptPollSliceMs = 100;
+
+        private static bool HasExited(Process process)
+        {
+            try { return process.HasExited; }
+            catch { return false; }// unknown: keep waiting for the connection or the deadline
         }
 
         private static IntPtr GetSocketHandle(System.Net.Sockets.Socket? socket)
