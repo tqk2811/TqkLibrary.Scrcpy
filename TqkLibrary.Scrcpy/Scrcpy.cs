@@ -81,9 +81,16 @@ namespace TqkLibrary.Scrcpy
         /// </summary>
         public bool IsClipboardAutoSync { get; private set; } = false;
         /// <summary>
-        /// 
+        /// Raised once when a session that <see cref="Connect(ScrcpyConfig?)"/> established has ended: the
+        /// server or device went away, or <see cref="Stop"/> or <see cref="Dispose()"/> was called on it.
+        /// The argument is the first stream that ended.<br></br>
+        /// The session is already stopped, so a handler can call <see cref="Connect(ScrcpyConfig?)"/>
+        /// directly. It runs on a thread pool thread, possibly after <see cref="Stop"/> or
+        /// <see cref="Dispose()"/> has returned; calling <see cref="Connect(ScrcpyConfig?)"/> throws
+        /// <see cref="ObjectDisposedException"/> then.<br></br>
+        /// Not raised when <see cref="Connect(ScrcpyConfig?)"/> returns false, nor when only the audio stream
+        /// ends while connecting, as on devices without audio capture: the session goes on without audio.
         /// </summary>
-
         public event Action<ScrcpyDisconnectSource>? OnDisconnect;
 
 
@@ -165,11 +172,19 @@ namespace TqkLibrary.Scrcpy
         // callbacks never wait on it, so they cannot deadlock with a Connect in progress.
         private int _isConnecting = 0;
 
+        // The session the native threads currently report to. Replaced only while no native instance
+        // exists: stopping one joins its threads, so all callbacks of a session come before the next one.
+        private volatile ScrcpySession? _session;
+        // Makes "is it still the current session? then stop it" atomic with respect to Connect replacing
+        // the session. Held while the native threads are joined, so their callbacks must never take it.
+        private readonly object _sessionLock = new();
+
         /// <summary>
         /// Starts the scrcpy server on the device and connects to it.<br></br>
         /// Only one attempt runs at a time: a call made while another <see cref="Connect(ScrcpyConfig?)"/>
         /// is still running on this instance returns false immediately, without waiting for the other
-        /// call and without touching the device.
+        /// call and without touching the device.<br></br>
+        /// When it returns false, <see cref="OnDisconnect"/> is not raised for the attempt.
         /// </summary>
         /// <param name="config">Null uses the defaults.</param>
         /// <returns>true if this call established the session; false if connecting failed, a session is
@@ -182,6 +197,7 @@ namespace TqkLibrary.Scrcpy
                 // finally: an exception (bad config, socket error) must not leave the count held,
                 // otherwise Dispose waits on countdownEvent forever.
                 bool isOwner = false;
+                ScrcpySession? session = null;
                 try
                 {
                     isOwner = Interlocked.CompareExchange(ref _isConnecting, 1, 0) == 0;
@@ -195,12 +211,17 @@ namespace TqkLibrary.Scrcpy
                     _adbPath = config.DeployConfig.AdbPath;
                     PhysicalScreenSizeCache = null;
                     ScrcpyNativeConfig nativeConfig = config.NativeConfig();
-                    result = ConnectInternal(config, ref nativeConfig);
+                    session = new ScrcpySession(nativeConfig.IsAudio && !nativeConfig.IsVideo && !nativeConfig.IsControl);
+                    result = ConnectInternal(config, ref nativeConfig, session);
                     this.IsClipboardAutoSync = config.ServerConfig?.ClipboardAutosync ?? false;
                 }
                 finally
                 {
                     if (isOwner) Volatile.Write(ref _isConnecting, 0);
+                    // After _isConnecting is cleared: a handler that reconnects must not be refused
+                    // because of this call.
+                    if (result && session!.Establish() is ScrcpyDisconnectSource endedSource)
+                        EndSession(session, endedSource);
                     countdownEvent.Signal();
                 }
             }
@@ -228,7 +249,7 @@ namespace TqkLibrary.Scrcpy
             return RunAdbSync(config.AdbPath, $"-s {DeviceId} push \"{config.ScrcpyServerPath}\" {scrcpyServerAndroidPath}") == 0;
         }
 
-        private bool ConnectInternal(ScrcpyConfig config, ref ScrcpyNativeConfig nativeConfig)
+        private bool ConnectInternal(ScrcpyConfig config, ref ScrcpyNativeConfig nativeConfig, ScrcpySession session)
         {
             string scidPrefix = "localabstract:scrcpy";
             string ScrcpyServerAndroidPath = config.DeployConfig.GetResolvedAndroidPath();
@@ -244,7 +265,7 @@ namespace TqkLibrary.Scrcpy
             listener.Start(backlog);
             try
             {
-                return ConnectWithListener(config, ref nativeConfig, listener, scidPrefix, ScrcpyServerAndroidPath);
+                return ConnectWithListener(config, ref nativeConfig, session, listener, scidPrefix, ScrcpyServerAndroidPath);
             }
             finally
             {
@@ -256,6 +277,7 @@ namespace TqkLibrary.Scrcpy
         private bool ConnectWithListener(
             ScrcpyConfig config,
             ref ScrcpyNativeConfig nativeConfig,
+            ScrcpySession session,
             System.Net.Sockets.TcpListener listener,
             string scidPrefix,
             string ScrcpyServerAndroidPath)
@@ -273,7 +295,7 @@ namespace TqkLibrary.Scrcpy
             bool connected = false;
             try
             {
-                connected = StartServerAndConnect(config, ref nativeConfig, listener, ScrcpyServerAndroidPath);
+                connected = StartServerAndConnect(config, ref nativeConfig, session, listener, ScrcpyServerAndroidPath);
                 return connected;
             }
             finally
@@ -287,6 +309,7 @@ namespace TqkLibrary.Scrcpy
         private bool StartServerAndConnect(
             ScrcpyConfig config,
             ref ScrcpyNativeConfig nativeConfig,
+            ScrcpySession session,
             System.Net.Sockets.TcpListener listener,
             string ScrcpyServerAndroidPath)
         {
@@ -347,6 +370,10 @@ namespace TqkLibrary.Scrcpy
             IntPtr videoHandle = GetSocketHandle(videoSock);
             IntPtr audioHandle = GetSocketHandle(audioSock);
             IntPtr controlHandle = GetSocketHandle(controlSock);
+
+            // Before the native threads start, as they report to it. Waits for a stop of the previous session.
+            lock (_sessionLock)
+                _session = session;
 
             bool connected = NativeWrapper.ScrcpyConnect(_handle, ref nativeConfig, videoHandle, audioHandle, controlHandle);
             if (connected)
@@ -631,11 +658,24 @@ namespace TqkLibrary.Scrcpy
 
 
         readonly NativeOnDisconnectDelegate NativeOnDisconnectDelegate;
+        // Runs on the native thread that is ending, which Stop joins: must not block or call native.
         void onDisconnect(ScrcpyDisconnectSource source)
+        {
+            ScrcpySession? session = _session;
+            if (session is not null && session.OnStreamEnded(source))
+                EndSession(session, source);
+        }
+
+        private void EndSession(ScrcpySession session, ScrcpyDisconnectSource source)
         {
             ThreadPool.QueueUserWorkItem(o =>
             {
-                Stop();
+                lock (_sessionLock)
+                {
+                    // Otherwise it was stopped already and a newer session is running.
+                    if (ReferenceEquals(_session, session))
+                        Stop();
+                }
                 OnDisconnect?.Invoke(source);
             });
         }

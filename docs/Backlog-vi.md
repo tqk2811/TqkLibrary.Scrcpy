@@ -9,9 +9,9 @@
 
 ### [Vừa] `Stop` không huỷ được `Connect` đang chạy, handle gán sau `Stop` bị rò tới khi GC
 
-- Vấn đề: `Stop` chỉ dừng instance native đã có, nên gọi `Stop` lúc `Connect` còn đang chờ thì không có tác dụng, `Connect` vẫn chạy tiếp và có thể trả true. Nếu `Stop` (hoặc disconnect callback) chạy xen giữa lúc `ScrcpyConnect` trả true và lúc gán `_serverProcess`/`_activeSockets` thì hai trường này được gán sau khi `Stop` đã dọn xong: process adb và socket không ai đóng cho tới lần `Stop` sau hoặc khi GC.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:351-357`, `TqkLibrary.Scrcpy/Scrcpy.cs:474-491`.
-- Vì sao nên làm: người dùng bấm dừng trong lúc đang kết nối thì vẫn thành phiên mới; mất kết nối ngay lúc vừa kết nối xong thì sót server process. Hướng sửa: token huỷ riêng cho mỗi lần `Connect`, kiểm lại sau khi gán handle; không giữ khoá qua lệnh adb.
+- Vấn đề: `Stop` chỉ dừng instance native đã có, nên gọi `Stop` lúc `Connect` còn đang chờ thì không có tác dụng, `Connect` vẫn chạy tiếp và có thể trả true. Nếu `Stop` chạy xen giữa lúc `ScrcpyConnect` trả true và lúc gán `_serverProcess`/`_activeSockets` thì hai trường này được gán sau khi `Stop` đã dọn xong: process adb và socket không ai đóng cho tới lần `Stop` sau hoặc khi GC.
+- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:378-384`, `TqkLibrary.Scrcpy/Scrcpy.cs:501-518`.
+- Vì sao nên làm: người dùng bấm dừng trong lúc đang kết nối thì vẫn thành phiên mới, hoặc sót server process. Hướng sửa: token huỷ riêng cho mỗi lần `Connect`, kiểm lại sau khi gán handle; không giữ khoá qua lệnh adb.
 - Ngày ghi: 2026-12-29.
 
 ### [Vừa] `ScrcpyAudioStream.Read` chiếm 100% một nhân CPU khi phiên không có audio
@@ -19,13 +19,6 @@
 - Vấn đề: phiên không bật audio thì `Scrcpy::ReadAudioRaw` để `waitHandle` là NULL nên trả -1 ngay, không chờ `waitFrameTime`; vòng `while (true)` của `Read` lặp lại liên tục tới khi mất kết nối.
 - Vị trí: `TqkLibrary.ScrcpyNative/Scrcpy.cpp:196-227`, `TqkLibrary.Scrcpy/ScrcpyAudioStream.cs:75-105`.
 - Vì sao nên làm: gọi `GetAudioStream` trên phiên không audio là lỗi dễ mắc, hậu quả là treo thread đọc và ngốn CPU mà không báo gì. Hướng sửa: phân biệt "không có audio" với "chưa có frame", rồi trả 0 hoặc ném lỗi.
-- Ngày ghi: 2026-12-29.
-
-### [Vừa] `OnDisconnect` bắn nhiều lần, có thể làm mất phiên vừa kết nối lại
-
-- Vấn đề: sự kiện bắn một lần cho mỗi luồng (video, audio, control) và cả khi gọi `Stop()`. Handler của lần bắn đầu đã kết nối lại thì lần bắn sau của phiên cũ có thể dừng phiên mới.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs` (`onDisconnect`), `TqkLibrary.ScrcpyNative/Scrcpy.cpp` (`FireDisconnectCallback`).
-- Vì sao nên làm: ứng dụng tự kết nối lại dễ gặp. Sửa: gắn số phiên vào callback, chỉ xử lý lần đầu của đúng phiên. Thấy khi đọc code, chưa tái hiện.
 - Ngày ghi: 2026-12-29.
 
 ### [Thấp] `ConnectionTimeout = 0` không nhất quán khi có video
