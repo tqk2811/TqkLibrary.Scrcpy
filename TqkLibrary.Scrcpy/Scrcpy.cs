@@ -160,10 +160,19 @@ namespace TqkLibrary.Scrcpy
             countdownEvent.Dispose();//TryAddCount will throw ObjectDisposeException
         }
 
+        // 1 while a Connect call is running. A flag instead of a lock: Stop, Dispose and disconnect
+        // callbacks never wait on it, so they cannot deadlock with a Connect in progress.
+        private int _isConnecting = 0;
+
         /// <summary>
-        ///
+        /// Starts the scrcpy server on the device and connects to it.<br></br>
+        /// Only one attempt runs at a time: a call made while another <see cref="Connect(ScrcpyConfig?)"/>
+        /// is still running on this instance returns false immediately, without waiting for the other
+        /// call and without touching the device.
         /// </summary>
-        /// <param name="config"></param>
+        /// <param name="config">Null uses the defaults.</param>
+        /// <returns>true if this call established the session; false if connecting failed, a session is
+        /// already active, or another call is connecting.</returns>
         public bool Connect(ScrcpyConfig? config = null)
         {
             bool result = false;
@@ -171,8 +180,12 @@ namespace TqkLibrary.Scrcpy
             {
                 // finally: an exception (bad config, socket error) must not leave the count held,
                 // otherwise Dispose waits on countdownEvent forever.
+                bool isOwner = false;
                 try
                 {
+                    isOwner = Interlocked.CompareExchange(ref _isConnecting, 1, 0) == 0;
+                    if (!isOwner)
+                        return false;
                     // Native ScrcpyConnect refuses while an instance exists, so the attempt would only
                     // re-run adb reverse/push and start a second server process on the device for nothing.
                     if (NativeWrapper.IsHaveScrcpyInstance(_handle))
@@ -186,6 +199,7 @@ namespace TqkLibrary.Scrcpy
                 }
                 finally
                 {
+                    if (isOwner) Volatile.Write(ref _isConnecting, 0);
                     countdownEvent.Signal();
                 }
             }
