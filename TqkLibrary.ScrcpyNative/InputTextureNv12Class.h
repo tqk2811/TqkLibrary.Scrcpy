@@ -13,7 +13,8 @@ public:
 
 	// zeroCopy: sample the decoder's shader-readable pool textures directly (no per-frame copy).
 	// Requires the pool to have been created with D3D11_BIND_SHADER_RESOURCE; falls back to a copy
-	// into m_texture_nv12 when zeroCopy is false or the per-slice SRVs can't be created.
+	// into m_texture_nv12 when zeroCopy is false, the pool texture is larger than the frame, or the
+	// per-slice SRVs can't be created.
 	bool Copy(ID3D11Device* device, ID3D11DeviceContext* device_ctx, const AVFrame* sourceFrame, bool zeroCopy);
 
 	bool IsPlanar() const { return m_isPlanar; }

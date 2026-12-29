@@ -129,15 +129,21 @@ bool InputTextureNv12Class::Copy(ID3D11Device* device, ID3D11DeviceContext* devi
 		ID3D11Texture2D* texture = (ID3D11Texture2D*)sourceFrame->data[0];
 		const UINT texture_index = (UINT)(UINT64)sourceFrame->data[1];
 
+		// The decoder pads its textures up to the codec alignment (1080 wide becomes 1088 or 1152) and
+		// the shader samples the whole texture, so sampling them directly is only right without padding.
+		D3D11_TEXTURE2D_DESC textureDesc;
+		texture->GetDesc(&textureDesc);
+		const bool hasPadding = textureDesc.Width != (UINT)sourceFrame->width || textureDesc.Height != (UINT)sourceFrame->height;
+
 		// Zero-copy: point the shader at the decoder's own texture slice instead of copying it.
-		if (zeroCopy && this->GetOrCreateSliceViews(device, texture, texture_index))
+		if (zeroCopy && !hasPadding && this->GetOrCreateSliceViews(device, texture, texture_index))
 		{
 			this->m_isZeroCopy = true;
 			this->m_isPlanar = FALSE;
 			return true;
 		}
 
-		// Fallback: copy the decoded slice into our own shader-readable NV12 texture.
+		// Otherwise copy the visible part of the decoded slice into our own shader-readable NV12 texture.
 		this->m_isZeroCopy = false;
 
 		D3D11_BOX box{ 0 };
