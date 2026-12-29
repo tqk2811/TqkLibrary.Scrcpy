@@ -11,9 +11,15 @@ using TqkLibrary.Scrcpy.Enums;
 
 namespace TqkLibrary.Scrcpy
 {
+    // Native calls these as cdecl (typedefs in Exports.h); the default is stdcall, which corrupts
+    // the stack on x86.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void NativeOnDisconnectDelegate(ScrcpyDisconnectSource source);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void NativeOnClipboardReceivedDelegate(IntPtr intPtr, int length);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void NativeOnClipboardAcknowledgementDelegate(long length);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void NativeUhdiOutputDelegate(UInt16 id, UInt16 size, IntPtr buff);
     internal static class NativeWrapper
     {

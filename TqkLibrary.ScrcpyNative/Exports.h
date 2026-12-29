@@ -18,10 +18,11 @@ ScrcpyNativeExport void D3DImageViewFree(RenderTextureSurfaceClass* renderSurfac
 ScrcpyNativeExport bool D3DImageViewRender(RenderTextureSurfaceClass* renderSurface, Scrcpy* scrcpy, IUnknown* surface, bool isNewSurface, bool& isNewtargetView);
 ScrcpyNativeExport bool ScrcpyIsNewFrame(Scrcpy* scrcpy, INT64& pts);
 
-typedef bool (*ClipboardReceivedDelegate)(BYTE* buffer, int length);
-typedef bool (*ClipboardAcknowledgementDelegate)(UINT64 sequence);
-typedef bool (*OnDisconnectDelegate)(ScrcpyDisconnectSource source);
-typedef bool (*UhdiOutputDelegate)(UINT16 id, UINT16 size, const BYTE* buff);
+// cdecl, matching UnmanagedFunctionPointer on the delegates in NativeWrapper.cs
+typedef void (*ClipboardReceivedDelegate)(BYTE* buffer, int length);
+typedef void (*ClipboardAcknowledgementDelegate)(UINT64 sequence);
+typedef void (*OnDisconnectDelegate)(ScrcpyDisconnectSource source);
+typedef void (*UhdiOutputDelegate)(UINT16 id, UINT16 size, const BYTE* buff);
 
 ScrcpyNativeExport bool RegisterClipboardEvent(Scrcpy* scrcpy, ClipboardReceivedDelegate clipboardDelegate);
 ScrcpyNativeExport bool RegisterClipboardAcknowledgementEvent(Scrcpy* scrcpy, ClipboardAcknowledgementDelegate clipboardAcknowledgementDelegate);
