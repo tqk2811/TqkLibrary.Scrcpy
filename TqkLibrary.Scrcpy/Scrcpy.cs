@@ -86,8 +86,11 @@ namespace TqkLibrary.Scrcpy
         /// The argument is the first stream that ended.<br></br>
         /// The session is already stopped, so a handler can call <see cref="Connect(ScrcpyConfig?)"/>
         /// directly. It runs on a thread pool thread, possibly after <see cref="Stop"/> or
-        /// <see cref="Dispose()"/> has returned; calling <see cref="Connect(ScrcpyConfig?)"/> throws
-        /// <see cref="ObjectDisposedException"/> then.<br></br>
+        /// <see cref="Dispose()"/> has returned. After <see cref="Stop"/> followed immediately by
+        /// <see cref="Connect(ScrcpyConfig?)"/>, the event of the old session may therefore arrive while the
+        /// new one is running. Once disposed, <see cref="Connect(ScrcpyConfig?)"/> throws
+        /// <see cref="ObjectDisposedException"/>: a handler that reconnects must catch it itself, otherwise
+        /// it is unhandled on the thread pool thread and ends the process.<br></br>
         /// Not raised when <see cref="Connect(ScrcpyConfig?)"/> returns false, nor when the device disables
         /// audio because it cannot capture it (before Android 11, for example): the session goes on without
         /// audio. If audio is the only stream, or if the device reports an audio configuration error, the

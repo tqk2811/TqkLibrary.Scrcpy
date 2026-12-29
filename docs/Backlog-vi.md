@@ -7,11 +7,12 @@
 - Vì sao: consumer `ScrcpyAudioStream` đọc chậm hơn ~1 frame (10-20 ms) là audio bị rỗ/nhảy. Sửa: dùng hàng đợi frame (hoặc FIFO `AVAudioFifo`) có giới hạn.
 - Ngày ghi: 2026-11-30
 
-### [Vừa] `Stop` không huỷ được `Connect` đang chạy, handle gán sau `Stop` bị rò tới khi GC
+### [Vừa] `Stop` không huỷ được `Connect` đang chạy
 
-- Vấn đề: `Stop` chỉ dừng instance native đã có, nên gọi `Stop` lúc `Connect` còn đang chờ thì không có tác dụng, `Connect` vẫn chạy tiếp và có thể trả true. Nếu `Stop` chạy xen giữa lúc `ScrcpyConnect` trả true và lúc gán `_serverProcess`/`_activeSockets` thì hai trường này được gán sau khi `Stop` đã dọn xong: process adb và socket không ai đóng cho tới lần `Stop` sau hoặc khi GC.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:378-384`, `TqkLibrary.Scrcpy/Scrcpy.cs:501-518`.
-- Vì sao nên làm: người dùng bấm dừng trong lúc đang kết nối thì vẫn thành phiên mới, hoặc sót server process. Hướng sửa: token huỷ riêng cho mỗi lần `Connect`, kiểm lại sau khi gán handle; không giữ khoá qua lệnh adb.
+- Vấn đề: `Stop` chỉ dừng instance native đã có, nên gọi `Stop` lúc `Connect` còn đang chờ (adb, accept, tên thiết bị, frame đầu) thì không có tác dụng, `Connect` vẫn chạy tiếp và có thể trả true. `Dispose` thì chờ `Connect` xong, nên với `ConnectionTimeout` <= 0 mà server treo giữa chừng thì chờ vô hạn.
+- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:197` (`Connect`), `TqkLibrary.Scrcpy/Scrcpy.cs:506` (`Stop`).
+- Vì sao nên làm: người dùng bấm dừng trong lúc đang kết nối thì vẫn thành phiên mới. Hướng sửa: token huỷ riêng cho mỗi lần `Connect`; không giữ khoá qua lệnh adb.
+- Ghi chú: phần rò handle khi `Stop` chạy đúng lúc `Connect` vừa thành công đã hết từ commit `fefd17b`: `Connect` thấy phiên đã kết thúc thì gọi `Stop` lần nữa.
 - Ngày ghi: 2026-12-29.
 
 ### [Thấp] `ConnectionTimeout = 0` không nhất quán khi có video
@@ -26,6 +27,13 @@
 - Vấn đề: chia nguyên làm lần MOVE cuối không trùng điểm đích, UP nhảy thẳng tới đích.
 - Vị trí: `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs`.
 - Vì sao nên làm: cử chỉ kết thúc bằng một cú nhảy nhỏ. Sửa giống `Swipe`: gửi MOVE tới đích trước UP.
+- Ngày ghi: 2026-12-29.
+
+### [Thấp] `GetScreenShot` trả null khi kích thước frame lẻ
+
+- Vấn đề: `FrameConventer::Convert` trả false ngay khi chiều rộng hoặc cao lẻ (`w % 2 != 0 || h % 2 != 0`), nên `GetScreenShot` trả null, trong khi hiển thị thì đã chạy được với kích thước lẻ.
+- Vị trí: `TqkLibrary.ScrcpyNative/FrameConventer.cpp:21`, `TqkLibrary.Scrcpy/Scrcpy.cs` (`GetScreenShot`).
+- Vì sao nên làm: chụp ảnh thất bại mà không báo lý do. Chỉ gặp khi encoder cho kích thước lẻ.
 - Ngày ghi: 2026-12-29.
 
 ### [Thấp] Đối tượng không Dispose bị giữ sống tới hết process
