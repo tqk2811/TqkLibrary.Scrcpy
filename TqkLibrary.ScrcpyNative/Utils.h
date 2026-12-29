@@ -64,6 +64,7 @@ static inline enum AVCodecID sc_demuxer_to_avcodec_id(uint32_t codec_id) {
 #define SC_CODEC_ID_VP9 UINT32_C(0x00767039) // "vp9" in ASCII
 #define SC_CODEC_ID_OPUS UINT32_C(0x6f707573) // "opus" in ASCII
 #define SC_CODEC_ID_AAC UINT32_C(0x00616163) // "aac in ASCII"
+#define SC_CODEC_ID_FLAC UINT32_C(0x666c6163) // "flac" in ASCII
 #define SC_CODEC_ID_RAW UINT32_C(0x00726177) // "raw" in ASCII
 	switch (codec_id) {
 	case SC_CODEC_ID_H264:
@@ -80,6 +81,8 @@ static inline enum AVCodecID sc_demuxer_to_avcodec_id(uint32_t codec_id) {
 		return AV_CODEC_ID_OPUS;
 	case SC_CODEC_ID_AAC:
 		return AV_CODEC_ID_AAC;
+	case SC_CODEC_ID_FLAC:
+		return AV_CODEC_ID_FLAC;
 	case SC_CODEC_ID_RAW:
 		return AV_CODEC_ID_PCM_S16LE;
 	default:
