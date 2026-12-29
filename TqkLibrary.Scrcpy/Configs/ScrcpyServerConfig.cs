@@ -19,7 +19,7 @@ namespace TqkLibrary.Scrcpy.Configs
         public AndroidConfig? AndroidConfig { get; set; } = new AndroidConfig();
 
         /// <summary>
-        /// Display video stream options (used when the video source is the device display).
+        /// Video stream options, used for both the display and the camera source.
         /// </summary>
         public VideoConfig? VideoConfig { get; set; } = new VideoConfig();
 
@@ -209,6 +209,8 @@ namespace TqkLibrary.Scrcpy.Configs
                     case VideoSource.Camera:
                         if (CameraConfig is null) CameraConfig = new CameraConfig();
                         result = result.Concat(CameraConfig.GetArguments());
+                        if (VideoConfig is not null)
+                            result = result.Concat(VideoConfig.GetArguments(VideoSource.Camera));
                         break;
 
                     case VideoSource.Display:

@@ -11,12 +11,14 @@ using TqkLibrary.Scrcpy.Interfaces;
 namespace TqkLibrary.Scrcpy.Configs
 {
     /// <summary>
-    /// Display video stream configuration (used when the video source is the device display).
+    /// Video stream configuration. The options apply to both the display and the camera source, except
+    /// <see cref="DisplayId"/> and <see cref="FlexDisplay"/>, which are only sent for the display.
     /// </summary>
     public class VideoConfig : IConfig
     {
         /// <summary>
         /// Index of screen android<br></br>
+        /// Display source only: not sent when the video source is a camera.<br></br>
         /// Default: null
         /// </summary>
         [OptionName("display_id")]
@@ -30,12 +32,15 @@ namespace TqkLibrary.Scrcpy.Configs
         public CaptureOrientations? CaptureOrientation { get; set; }
 
         /// <summary>
-        /// Lock mode for <see cref="CaptureOrientation"/>.<br></br>
+        /// Lock mode for <see cref="CaptureOrientation"/>. Has no effect on a camera, which only uses the
+        /// orientation itself.<br></br>
         /// Default: <see cref="CaptureOrientationLock.Unlocked"/>
         /// </summary>
         public CaptureOrientationLock CaptureOrientationLock { get; set; } = CaptureOrientationLock.Unlocked;
 
         /// <summary>
+        /// Frame rate limit of the encoder. With a camera, <see cref="CameraConfig.Camerafps"/> sets the
+        /// capture rate and this still limits what is encoded.<br></br>
         /// Default: 0 or null (unlimit)
         /// </summary>
         [OptionName("max_fps")]
@@ -71,7 +76,7 @@ namespace TqkLibrary.Scrcpy.Configs
         public string? VideoEncoder { get; set; }
 
         /// <summary>
-        /// Crop a region in base android screen<br></br>
+        /// Crop a region in base android screen, or of the captured camera picture<br></br>
         /// Default: null
         /// </summary>
         [OptionName("crop")]
@@ -101,6 +106,7 @@ namespace TqkLibrary.Scrcpy.Configs
 
         /// <summary>
         /// Allow the virtual display resolution to change at runtime (flexible display).<br></br>
+        /// Display source only: not sent when the video source is a camera.<br></br>
         /// Default: false (omit)<br></br>
         /// scrcpy 4.0 (--new-display flexible)
         /// </summary>
@@ -109,12 +115,17 @@ namespace TqkLibrary.Scrcpy.Configs
 
 
         /// <summary>
-        ///
+        /// The server arguments for the display source.
         /// </summary>
         /// <returns></returns>
-        public IEnumerable<string> GetArguments()
+        public IEnumerable<string> GetArguments() => GetArguments(VideoSource.Display);
+
+        internal IEnumerable<string> GetArguments(VideoSource videoSource)
         {
-            yield return this._GetArgument(x => x.DisplayId, x => x.HasValue);
+            // The official client rejects display_id and flex_display with a camera.
+            bool isDisplay = videoSource == VideoSource.Display;
+
+            yield return this._GetArgument(x => x.DisplayId, x => isDisplay && x.HasValue);
             yield return this._GetArgument(x => x.MaxFps, x => x > 0);
             yield return this._GetArgument(x => x.VideoBitrate, x => x > 0);
             yield return this._GetArgument(x => x.VideoCodec, x => !string.IsNullOrWhiteSpace(x));
@@ -123,7 +134,7 @@ namespace TqkLibrary.Scrcpy.Configs
             yield return this._GetArgument(x => x.Crop, x => x.HasValue);
             yield return this._GetArgument(x => x.DownsizeOnError, !DownsizeOnError);
             yield return this._GetArgument(x => x.MinSizeAlignment, x => x > 1);
-            yield return this._GetArgument(x => x.FlexDisplay, FlexDisplay);
+            yield return this._GetArgument(x => x.FlexDisplay, isDisplay && FlexDisplay);
 
             // capture_orientation: [[@]<value>|@]
             if (CaptureOrientation.HasValue || CaptureOrientationLock == CaptureOrientationLock.LockedInitial)
