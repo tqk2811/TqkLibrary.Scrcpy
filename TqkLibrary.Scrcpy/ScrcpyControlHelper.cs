@@ -21,6 +21,14 @@ namespace TqkLibrary.Scrcpy
             lock (random) return random.Next(int.MinValue, int.MaxValue);
         }
 
+        // For release events sent from a finally block: once the instance is disposed there is no device
+        // left to release, and throwing would replace the OperationCanceledException in flight.
+        static void SendRelease(Func<bool> send)
+        {
+            try { send(); }
+            catch (ObjectDisposedException) { }
+        }
+
         static Size GetValidatedScreenSize(this IControl control)
         {
             var size = control.Scrcpy.ScreenSize;
@@ -86,13 +94,13 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always release, even when cancelled, or the device keeps it pressed.
-                control.InjectTouchEvent(
+                SendRelease(() => control.InjectTouchEvent(
                   AndroidMotionEventAction.ACTION_UP,
                  pointerId,
                  new Rectangle(x, y, screenSize.Width, screenSize.Height),
                  0f,
                  AndroidMotionEventButton.BUTTON_PRIMARY,
-                 AndroidMotionEventButton.None);
+                 AndroidMotionEventButton.None));
             }
         }
         /// <summary>
@@ -123,13 +131,13 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always release, even when cancelled, or the device keeps it pressed.
-                control.InjectTouchEvent(
+                SendRelease(() => control.InjectTouchEvent(
                     AndroidMotionEventAction.ACTION_UP,
                     pointerId,
                     new Rectangle(x, y, screenSize.Width, screenSize.Height),
                     0f,
                     AndroidMotionEventButton.BUTTON_PRIMARY,
-                    AndroidMotionEventButton.None);
+                    AndroidMotionEventButton.None));
             }
         }
         /// <summary>
@@ -202,7 +210,7 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always release, even when cancelled, or the device keeps the key pressed.
-                control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
+                SendRelease(() => control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE));
             }
         }
         /// <summary>
@@ -224,7 +232,7 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always release, even when cancelled, or the device keeps the key pressed.
-                control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE);
+                SendRelease(() => control.InjectKeycode(AndroidKeyEventAction.ACTION_UP, androidKeyCode, repeat, AndroidKeyEventMeta.META_NONE));
             }
         }
 
@@ -320,13 +328,13 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
-                control.InjectTouchEvent(
+                SendRelease(() => control.InjectTouchEvent(
                  AndroidMotionEventAction.ACTION_UP,
                  pointerId,
                  new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
                  0f,
                  AndroidMotionEventButton.BUTTON_PRIMARY,
-                 AndroidMotionEventButton.None);
+                 AndroidMotionEventButton.None));
             }
         }
         /// <summary>
@@ -381,13 +389,13 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
-                control.InjectTouchEvent(
+                SendRelease(() => control.InjectTouchEvent(
                      AndroidMotionEventAction.ACTION_UP,
                      pointerId,
                      new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
                      0f,
                      AndroidMotionEventButton.BUTTON_PRIMARY,
-                     AndroidMotionEventButton.None);
+                     AndroidMotionEventButton.None));
             }
         }
         /// <summary>
@@ -512,13 +520,13 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
-                control.InjectTouchEvent(
+                SendRelease(() => control.InjectTouchEvent(
                     AndroidMotionEventAction.ACTION_UP,
                     pointerId,
                     new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
                     0f,
                     AndroidMotionEventButton.BUTTON_PRIMARY,
-                    AndroidMotionEventButton.None);
+                    AndroidMotionEventButton.None));
             }
         }
         /// <summary>
@@ -580,13 +588,13 @@ namespace TqkLibrary.Scrcpy
             finally
             {
                 // Always lift the finger where it is, even when cancelled, or the device keeps it pressed.
-                control.InjectTouchEvent(
+                SendRelease(() => control.InjectTouchEvent(
                     AndroidMotionEventAction.ACTION_UP,
                     pointerId,
                     new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
                     0f,
                     AndroidMotionEventButton.BUTTON_PRIMARY,
-                    AndroidMotionEventButton.None);
+                    AndroidMotionEventButton.None));
             }
         }
         /// <summary>
