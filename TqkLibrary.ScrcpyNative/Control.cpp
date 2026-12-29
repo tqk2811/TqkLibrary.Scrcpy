@@ -2,6 +2,9 @@
 #include "Scrcpy_pch.h"
 
 #define CONTROL_MSG_MAX_SIZE (1 << 18)//256k
+#define CONTROL_SEND_BUFFER_SIZE (1 << 20)//1M
+// Only reached when a message is larger than the room left in the send buffer
+#define CONTROL_SEND_TIMEOUT_MS 500
 enum ScrcpyControlReceivedType : BYTE
 {
 	DEVICE_MSG_TYPE_CLIPBOARD = 0,
@@ -11,6 +14,8 @@ enum ScrcpyControlReceivedType : BYTE
 Control::Control(Scrcpy* scrcpy, SOCKET sock) {
 	this->scrcpy = scrcpy;
 	this->_sockControl = new SocketWrapper(sock);
+	this->_sockControl->ChangeSendBufferSize(CONTROL_SEND_BUFFER_SIZE);
+	this->_sockControl->ChangeSendTimeout(CONTROL_SEND_TIMEOUT_MS);
 	this->_buffer = new BYTE[CONTROL_MSG_MAX_SIZE];
 }
 
@@ -42,10 +47,8 @@ DWORD WINAPI Control::MyThreadFunction(LPVOID lpParam) {
 	return 0;
 }
 bool Control::ControlCommand(const BYTE* command, const int sizeInByte) {
-	if (this->_sockControl->Write(command, sizeInByte) == SOCKET_ERROR) {
-		return false;
-	}
-	return true;
+	// Serialized by Scrcpy::_mutex
+	return this->_sockControl->TryWrite(command, sizeInByte);
 }
 
 void Control::threadStart() {
