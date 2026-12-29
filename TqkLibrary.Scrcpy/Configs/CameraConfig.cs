@@ -17,25 +17,32 @@ namespace TqkLibrary.Scrcpy.Configs
     public class CameraConfig : IConfig
     {
         /// <summary>
-        /// Id of the camera to capture from (as reported in the device's camera list).<br></br>
-        /// default: null
+        /// Id of the camera to capture from (as reported in the device's camera list); 0 is a valid id.<br></br>
+        /// When set, the server uses exactly this camera, ignores <see cref="CameraFacing"/>, and fails if
+        /// the device has no such id.<br></br>
+        /// default: null (omit: the server takes the first camera matching <see cref="CameraFacing"/>, or
+        /// the device's first camera when that is <see cref="CameraFacing.Any"/>)
         /// </summary>
         [OptionName("camera_id")]
-        public int CameraId { get; set; }
+        public int? CameraId { get; set; }
         /// <summary>
-        /// Capture resolution; null lets the device choose a default size.<br></br>
+        /// Capture resolution. When set, the server uses it as is, whichever way the camera was selected,
+        /// and ignores <see cref="CameraAr"/> and <see cref="ScrcpyServerConfig.MaxSize"/>.<br></br>
+        /// Null lets the server pick the largest size of the selected camera that fits those two.<br></br>
         /// default: null
         /// </summary>
         [OptionName("camera_size")]
         public Size? CameraSize { get; set; }
         /// <summary>
-        /// Select the camera by which way it faces (front / back / external).<br></br>
+        /// Select the camera by which way it faces (front / back / external).
+        /// Ignored by the server when <see cref="CameraId"/> is set.<br></br>
         /// default: <see cref="CameraFacing.Any"/> (omit, the server has no value for it)
         /// </summary>
         [OptionName("camera_facing")]
         public CameraFacing CameraFacing { get; set; } = CameraFacing.Any;
         /// <summary>
-        /// Capture aspect ratio, e.g. "16:9", "4:3" or a float like "1.6"; null keeps the sensor default.<br></br>
+        /// Capture aspect ratio used to pick a size of the selected camera: "16:9", "4:3", a float like "1.6"
+        /// or "sensor"; null accepts any. Ignored by the server when <see cref="CameraSize"/> is set.<br></br>
         /// default: null
         /// </summary>
         [OptionName("camera_ar")]
@@ -74,7 +81,7 @@ namespace TqkLibrary.Scrcpy.Configs
         /// <returns></returns>
         public IEnumerable<string> GetArguments()
         {
-            yield return this._GetArgument(x => x.CameraId);
+            yield return this._GetArgument(x => x.CameraId, x => x.HasValue);
             yield return this._GetArgument(x => x.CameraSize);
             yield return this._GetArgument(x => x.CameraFacing, x => x != CameraFacing.Any, x => x.ToString().ToLowerInvariant());
             yield return this._GetArgument(x => x.CameraAr, x => !string.IsNullOrWhiteSpace(x));
