@@ -117,9 +117,9 @@ namespace TqkLibrary.Scrcpy.Configs
             yield return this._GetArgument(x => x.DisplayId, x => x.HasValue);
             yield return this._GetArgument(x => x.MaxFps, x => x > 0);
             yield return this._GetArgument(x => x.VideoBitrate, x => x > 0);
-            yield return this._GetArgument(x => x.VideoCodec, string.IsNullOrWhiteSpace);
-            yield return this._GetArgument(x => x.VideoCodecOption, string.IsNullOrWhiteSpace);
-            yield return this._GetArgument(x => x.VideoEncoder, string.IsNullOrWhiteSpace);
+            yield return this._GetArgument(x => x.VideoCodec, x => !string.IsNullOrWhiteSpace(x));
+            yield return this._GetArgument(x => x.VideoCodecOption, x => !string.IsNullOrWhiteSpace(x));
+            yield return this._GetArgument(x => x.VideoEncoder, x => !string.IsNullOrWhiteSpace(x));
             yield return this._GetArgument(x => x.Crop, x => x.HasValue);
             yield return this._GetArgument(x => x.DownsizeOnError, !DownsizeOnError);
             yield return this._GetArgument(x => x.MinSizeAlignment, x => x > 1);

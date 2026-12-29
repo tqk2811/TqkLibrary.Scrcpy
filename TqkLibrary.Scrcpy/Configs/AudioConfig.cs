@@ -29,7 +29,7 @@ namespace TqkLibrary.Scrcpy.Configs
         /// <summary>
         /// AudioCodec<br></br>
         /// Default: null (ignore)<br></br>
-        /// Support: h264, h265, av1, opus, aac, raw
+        /// Support: opus, aac, flac, raw
         /// </summary>
         [OptionName("audio_codec")]
         public string? AudioCodec { get; set; }
@@ -69,9 +69,9 @@ namespace TqkLibrary.Scrcpy.Configs
         {
             yield return this._GetArgument(x => x.IsAudio);
             yield return this._GetArgument(x => x.AudioBitrate, x => IsAudio && x > 0);
-            yield return this._GetArgument(x => x.AudioCodec, x => IsAudio && string.IsNullOrWhiteSpace(x));
-            yield return this._GetArgument(x => x.AudioCodecOption, x => IsAudio && string.IsNullOrWhiteSpace(x));
-            yield return this._GetArgument(x => x.AudioEncoder, x => IsAudio && string.IsNullOrWhiteSpace(x));
+            yield return this._GetArgument(x => x.AudioCodec, x => IsAudio && !string.IsNullOrWhiteSpace(x));
+            yield return this._GetArgument(x => x.AudioCodecOption, x => IsAudio && !string.IsNullOrWhiteSpace(x));
+            yield return this._GetArgument(x => x.AudioEncoder, x => IsAudio && !string.IsNullOrWhiteSpace(x));
             yield return this._GetArgument(x => x.AudioSource, x => IsAudio && x.HasValue && x.Value != Enums.AudioSource.Auto, x => x!.Value.ToString().ToLowerInvariant());
             yield return this._GetArgument(x => x.AudioDup, IsAudio && AudioDup);
         }

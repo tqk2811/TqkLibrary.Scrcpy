@@ -77,7 +77,7 @@ namespace TqkLibrary.Scrcpy.Configs
             yield return this._GetArgument(x => x.CameraId);
             yield return this._GetArgument(x => x.CameraSize);
             yield return this._GetArgument(x => x.CameraFacing, x => x.ToString().ToLowerInvariant());
-            yield return this._GetArgument(x => x.CameraAr, string.IsNullOrWhiteSpace);
+            yield return this._GetArgument(x => x.CameraAr, x => !string.IsNullOrWhiteSpace(x));
             yield return this._GetArgument(x => x.Camerafps, x => x > 0);
             yield return this._GetArgument(x => x.CameraHighSpeed, CameraHighSpeed);
             yield return this._GetArgument(x => x.CameraTorch, CameraTorch);
