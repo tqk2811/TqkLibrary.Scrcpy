@@ -502,7 +502,7 @@ namespace TqkLibrary.Scrcpy
         {
             if (countdownEvent.SafeTryAddCount())
             {
-                NativeWrapper.ScrcpyStop(_handle); // calls shutdown() on all sockets → threads exit
+                NativeWrapper.ScrcpyStop(_handle); // cancels all socket I/O and waits for the threads using it
                 var sockets = Interlocked.Exchange(ref _activeSockets, null);
                 if (sockets != null)
                     foreach (var s in sockets) s?.Close();

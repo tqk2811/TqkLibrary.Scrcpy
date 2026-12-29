@@ -38,7 +38,24 @@ int SocketWrapper::Write(const BYTE* buff, int length) {
 }
 
 void SocketWrapper::Stop() {
+	// shutdown only makes later calls fail. On Windows a recv or send that is already waiting
+	// stays blocked until the peer reacts, so it has to be cancelled as well.
 	shutdown(this->_sock, SD_BOTH);
+	this->CancelPending();
+}
+
+void SocketWrapper::CancelPending() {
+	// Only aborts the I/O. The handle stays open: C# closes it once no thread uses it anymore.
+	CancelIoEx(reinterpret_cast<HANDLE>(this->_sock), NULL);
+}
+
+void SocketWrapper::StopAndJoin(HANDLE thread) {
+	this->Stop();
+	if (thread == NULL)
+		return;
+	// Cancel again in case shutdown failed and the thread started another call afterwards.
+	while (WaitForSingleObject(thread, SOCKET_CANCEL_RETRY_MS) == WAIT_TIMEOUT)
+		this->CancelPending();
 }
 
 bool SocketWrapper::ChangeBlockMode(bool isBlock) {

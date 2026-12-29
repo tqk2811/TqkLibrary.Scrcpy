@@ -32,7 +32,7 @@ private:
 
 	void threadStart();
 
-	bool _isStopMainLoop = false;
+	std::atomic<bool> _isStopMainLoop{ false };
 	DWORD _threadId{ 0 };
 	HANDLE _threadHandle{ NULL };
 	static DWORD WINAPI MyThreadFunction(LPVOID lpParam);

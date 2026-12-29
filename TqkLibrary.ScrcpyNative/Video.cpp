@@ -37,10 +37,8 @@ void Video::Start() {
 }
 
 void Video::Stop() {
-	this->_videoSock->Stop();
 	this->_isStopMainLoop = true;
-	if (this->_threadHandle != NULL)
-		WaitForSingleObject(this->_threadHandle, INFINITE);
+	this->_videoSock->StopAndJoin(this->_threadHandle);
 }
 
 bool Video::Init() {

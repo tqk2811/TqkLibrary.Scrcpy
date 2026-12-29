@@ -26,10 +26,8 @@ void Audio::Start() {
 			&_threadId);
 }
 void Audio::Stop() {
-	this->_audioSock->Stop();
 	this->_isStopMainLoop = true;
-	if (this->_threadHandle != NULL)
-		WaitForSingleObject(this->_threadHandle, INFINITE);
+	this->_audioSock->StopAndJoin(this->_threadHandle);
 }
 bool Audio::Init() {
 	if (this->_newFrameEvent == NULL)

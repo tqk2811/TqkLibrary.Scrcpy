@@ -7,10 +7,8 @@ ScrcpyInstance::ScrcpyInstance(Scrcpy* scrcpy, const ScrcpyNativeConfig& nativeC
 }
 
 ScrcpyInstance::~ScrcpyInstance() {
-	if (this->_control != nullptr) {
+	if (this->_control != nullptr)
 		this->_control->Stop();
-		delete this->_control;
-	}
 
 	if (this->_audio != nullptr) {
 		this->_audio->Stop();
@@ -43,7 +41,7 @@ bool ScrcpyInstance::Connect(SOCKET videoSock, SOCKET audioSock, SOCKET controlS
 	}
 
 	if (this->_nativeConfig.IsControl) {
-		this->_control = new Control(this->_scrcpy, controlSock);
+		this->_control = std::make_shared<Control>(this->_scrcpy, controlSock);
 	}
 
 	if (this->_nativeConfig.IsVideo)

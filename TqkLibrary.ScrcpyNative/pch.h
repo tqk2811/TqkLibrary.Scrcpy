@@ -26,6 +26,8 @@ typedef class AudioDecoder AudioDecoder;
 #include <string>
 #include <winsock2.h>
 #include <mutex>
+#include <atomic>
+#include <memory>
 #include <array>
 #include <assert.h>
 #include <stdlib.h>

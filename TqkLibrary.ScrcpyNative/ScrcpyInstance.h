@@ -18,6 +18,7 @@ private:
 	//need release
 	Video* _video{ nullptr };
 	Audio* _audio{ nullptr };
-	Control* _control{ nullptr };
+	// Shared with ControlCommand calls in progress, which may outlive this instance.
+	std::shared_ptr<Control> _control;
 };
 #endif

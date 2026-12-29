@@ -49,16 +49,16 @@ void Scrcpy::Stop() {
 }
 
 bool Scrcpy::ControlCommand(const BYTE* command, const int sizeInByte) {
+	// Sending blocks while the device does not read. Never do that under _mutex: Stop needs it to
+	// get to the socket and cancel the send.
+	std::shared_ptr<Control> control;
+
 	_mutex.lock();
-
-	bool result = false;
-	if (this->_scrcpyInstance != nullptr && this->_scrcpyInstance->_control != nullptr) {
-		result = this->_scrcpyInstance->_control->ControlCommand(command, sizeInByte);
-	}
-
+	if (this->_scrcpyInstance != nullptr)
+		control = this->_scrcpyInstance->_control;
 	_mutex.unlock();
 
-	return result;
+	return control != nullptr && control->ControlCommand(command, sizeInByte);
 }
 
 bool Scrcpy::GetScreenShot(BYTE* buffer, const int sizeInByte, const int w, const int h, const int lineSize, const INT32 swsFlag) {

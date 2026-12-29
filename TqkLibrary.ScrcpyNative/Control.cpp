@@ -31,10 +31,13 @@ void Control::Start() {
 			&_threadId);
 }
 void Control::Stop() {
-	this->_sockControl->Stop();
 	this->_isStop = true;
-	if (this->_threadHandle != NULL)
-		WaitForSingleObject(this->_threadHandle, INFINITE);
+	this->_sockControl->StopAndJoin(this->_threadHandle);
+
+	// A sender that gets the mutex after this sees _isStop and leaves the socket alone.
+	while (!this->_mtx_send.try_lock_for(std::chrono::milliseconds(SOCKET_CANCEL_RETRY_MS)))
+		this->_sockControl->CancelPending();
+	this->_mtx_send.unlock();
 }
 DWORD WINAPI Control::MyThreadFunction(LPVOID lpParam) {
 	Control* control = (Control*)lpParam;
@@ -43,10 +46,11 @@ DWORD WINAPI Control::MyThreadFunction(LPVOID lpParam) {
 	return 0;
 }
 bool Control::ControlCommand(const BYTE* command, const int sizeInByte) {
-	if (this->_sockControl->Write(command, sizeInByte) == SOCKET_ERROR) {
+	std::lock_guard<std::timed_mutex> lock(this->_mtx_send);
+	if (this->_isStop)
 		return false;
-	}
-	return true;
+	// A cancelled send can report fewer bytes instead of an error.
+	return this->_sockControl->Write(command, sizeInByte) == sizeInByte;
 }
 
 void Control::threadStart() {
