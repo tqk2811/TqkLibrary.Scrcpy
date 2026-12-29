@@ -192,7 +192,7 @@ namespace TqkLibrary.Scrcpy
                         return false;
                     if (config == null) config = new ScrcpyConfig();
                     _adbPath = config.DeployConfig.AdbPath;
-                    _physicalScreenSizeCache = null;
+                    PhysicalScreenSizeCache = null;
                     ScrcpyNativeConfig nativeConfig = config.NativeConfig();
                     result = ConnectInternal(config, ref nativeConfig);
                     this.IsClipboardAutoSync = config.ServerConfig?.ClipboardAutosync ?? false;
@@ -438,6 +438,14 @@ namespace TqkLibrary.Scrcpy
         private System.Net.Sockets.Socket?[]? _activeSockets;
         private readonly object _physicalScreenSizeLock = new();
         private Size? _physicalScreenSizeCache;
+
+        // Size? is wider than a machine word, so an unlocked read could see half of a write.
+        // Only guards the field: adb is always called outside the lock.
+        private Size? PhysicalScreenSizeCache
+        {
+            get { lock (_physicalScreenSizeLock) return _physicalScreenSizeCache; }
+            set { lock (_physicalScreenSizeLock) _physicalScreenSizeCache = value; }
+        }
 
         /// <summary>
         /// 
@@ -691,7 +699,7 @@ namespace TqkLibrary.Scrcpy
                 countdownEvent.Signal();
             }
             if (w == -1 || h == -1)
-                return _physicalScreenSizeCache ?? Size.Empty;
+                return PhysicalScreenSizeCache ?? Size.Empty;
             return new Size(w, h);
         }
 
@@ -703,8 +711,9 @@ namespace TqkLibrary.Scrcpy
         /// <returns>The updated screen size, or <see cref="Size.Empty"/> if the query failed.</returns>
         public async Task<Size> RefreshScreenSizeFromAdbAsync(CancellationToken cancellationToken = default)
         {
-            _physicalScreenSizeCache = await QueryScreenSizeViaAdbAsync(cancellationToken).ConfigureAwait(false);
-            return _physicalScreenSizeCache ?? Size.Empty;
+            Size? size = await QueryScreenSizeViaAdbAsync(cancellationToken).ConfigureAwait(false);
+            PhysicalScreenSizeCache = size;
+            return size ?? Size.Empty;
         }
 
         async Task<Size?> QueryScreenSizeViaAdbAsync(CancellationToken cancellationToken = default)
@@ -741,12 +750,8 @@ namespace TqkLibrary.Scrcpy
         readonly NativeUhdiOutputDelegate _uhdiOutputDelegate;
         void UhdiOutputCallback(UInt16 id, UInt16 size, IntPtr buff)
         {
-            byte[] clone_buff = new byte[size];
-            Marshal.Copy(buff, clone_buff, 0, size);
-            ThreadPool.QueueUserWorkItem((o) =>
-            {
-
-            }, null);
+            // UHID output is not exposed yet. buff is only valid during this call: copy it before
+            // handing it to another thread.
         }
 
     }

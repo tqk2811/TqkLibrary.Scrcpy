@@ -14,13 +14,6 @@
 - Vì sao nên làm: ghi rõ trong tài liệu là bắt buộc Dispose, hoặc dùng weak handler.
 - Ngày ghi: 2026-11-30.
 
-### [Thấp] Dọn code thừa trong `Scrcpy`
-
-- Vấn đề: `UhdiOutputCallback` copy buffer rồi queue một work item rỗng (tốn cấp phát mỗi gói); `_physicalScreenSizeLock` khai báo nhưng không dùng, `_physicalScreenSizeCache` đọc/ghi từ nhiều thread không khoá.
-- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:591-599`, `TqkLibrary.Scrcpy/Scrcpy.cs:341-342`, `:546`, `:558`.
-- Vì sao nên làm: dọn code chết, tránh hiểu nhầm là đã đồng bộ.
-- Ngày ghi: 2026-11-30.
-
 ### [Thấp] Chưa có project test tự động
 
 - Vấn đề: repo chỉ có `TestConsole`/`TestRenderWpf` chạy tay; phần thuần C# như `ScrcpyServerListSupport.Parse`, dựng tham số `ScrcpyServerConfig`, `ScrcpyControlHelper` (encode lệnh control) chưa có unit test.
