@@ -14,6 +14,8 @@
 	<PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)\$(MSBuildProjectName).nuspec')">
 		<NuspecFile>$(MSBuildProjectName).nuspec</NuspecFile>
 		<EnableGitVersion>true</EnableGitVersion>
+		<!-- This task appends to the GITHUB_ENV file from every target framework build at once and fails CI at random. -->
+		<WriteVersionInfoToBuildLog>false</WriteVersionInfoToBuildLog>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(EnableGitVersion)' == 'true'">
@@ -33,12 +35,14 @@
 		</PackageReference>
 	</ItemGroup>
 
+	<!-- Version = the release tag vM.N.P; builds after a tag get M.N.P-dev.<commits since tag>. -->
 	<Target Name="SetVersionFromGitVersion" AfterTargets="GetVersion" Condition="'$(EnableGitVersion)' == 'true' and '$(DisableGitVersionTask)' != 'true'">
 		<PropertyGroup>
-			<Version>$(GitVersion_Major).$(GitVersion_Minor).$(GitVersion_CommitsSinceVersionSource)</Version>
+			<Version Condition="'$(GitVersion_CommitsSinceVersionSource)' == '0'">$(GitVersion_MajorMinorPatch)</Version>
+			<Version Condition="'$(GitVersion_CommitsSinceVersionSource)' != '0'">$(GitVersion_MajorMinorPatch)-dev.$(GitVersion_CommitsSinceVersionSource)</Version>
 			<PackageVersion>$(Version)</PackageVersion>
 			<AssemblyVersion>$(GitVersion_Major).$(GitVersion_Minor).0.0</AssemblyVersion>
-			<FileVersion>$(GitVersion_Major).$(GitVersion_Minor).$(GitVersion_CommitsSinceVersionSource).0</FileVersion>
+			<FileVersion>$(GitVersion_MajorMinorPatch).0</FileVersion>
 			<InformationalVersion>$(Version)</InformationalVersion>
 			<NuspecProperties>id=$(MSBuildProjectName);version=$(Version)</NuspecProperties>
 		</PropertyGroup>

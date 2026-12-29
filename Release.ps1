@@ -1,67 +1,66 @@
-# Cut a release locally: regenerate CHANGELOG.md, stage it, and (optionally) make the release
-# commit with the '[release]' marker that the CI workflow (release.yml) looks for, then push.
+# Cut a release: regenerate CHANGELOG.md for the version, commit it and create the tag vM.N.P.
+# Pushing the tag triggers .github/workflows/release.yml, which builds and publishes it.
 #
-# Usage (from repo root):
-#   .\Release.ps1                        # regenerate CHANGELOG.md + stage it, then commit yourself
-#   .\Release.ps1 -Message "msg"         # also commit (marker '[release]' is appended if missing)
-#   .\Release.ps1 -Message "msg" -Push   # also push -> triggers the CI release build
-#
-# Prerequisite: the tag 'vM.N.0' for the current minor line must already exist on origin
-# (git tag vM.N.0; git push origin vM.N.0). CI builds M.N.<commits-since-tag>, attaches both
-# nupkg (Scrcpy + Scrcpy.Wpf) to the GitHub Release 'vM.N.0' and pushes nuget.org.
+# Usage (from repo root, on a clean master):
+#   .\Release.ps1 -Version 5.0.0          # commit + tag, push them yourself
+#   .\Release.ps1 -Version 5.0.0 -Push    # also push master, then the tag
 
 param(
-    [string]$Message,
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$Version,
     [switch]$Push
 )
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+$tag = "v$Version"
 
-# 1) Regenerate CHANGELOG.md (full local timeline).
-& "$PSScriptRoot\Changelog.ps1"
+$branch = git rev-parse --abbrev-ref HEAD
+if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed" }
+if ($branch -ne 'master') { throw "Release from master only (current branch: $branch)" }
+$dirty = git status --porcelain
+if ($LASTEXITCODE -ne 0) { throw "git status failed" }
+if ($dirty) { throw "Working tree is not clean" }
+if (git tag --list $tag) { throw "Tag $tag already exists" }
+if ($Push) {
+    $remoteTag = git ls-remote --tags origin "refs/tags/$tag"
+    if ($LASTEXITCODE -ne 0) { throw "git ls-remote failed" }
+    if ($remoteTag) { throw "Tag $tag already exists on origin" }
+}
+
+& "$PSScriptRoot\Changelog.ps1" -Version $Version
 if ($LASTEXITCODE -ne 0) { throw "Changelog.ps1 failed (exit $LASTEXITCODE)" }
 
-# 2) Stage the changelog.
-git add CHANGELOG.md
-
-# 3) Nothing staged at all -> nothing to release.
-$staged = git diff --cached --name-only
-if ([string]::IsNullOrWhiteSpace(($staged | Out-String))) {
-    Write-Host ""
-    Write-Host "Nothing to commit (CHANGELOG.md unchanged, no other staged changes)."
-    Write-Host "To re-run CI without a new commit: gh workflow run release.yml --ref <branch>"
-    return
-}
-
-# 4) No message -> leave it staged for the user to commit.
-if (-not $Message) {
-    Write-Host ""
-    Write-Host "CHANGELOG.md regenerated and staged. To release, commit with the marker and push:"
-    Write-Host "  git commit -m 'your message [release]'"
-    Write-Host "  git push"
-    return
-}
-
-# 5) Commit (ensure the [release] marker is present so CI builds), commits everything staged.
-if ($Message -notmatch '\[release\]') { $Message = "$Message [release]" }
-
-# Confirm before the release commit/push.
 Write-Host ""
-Write-Host "About to make the release commit:" -ForegroundColor Yellow
-Write-Host "  message : $Message"
-Write-Host "  staged  : $($staged -join ', ')"
-if ($Push) { Write-Host "  then    : git push  (triggers the CI release build)" }
-$null = Read-Host "Press Enter to proceed with the release (Ctrl+C to abort)"
+Write-Host "About to release $Version" -ForegroundColor Yellow
+Write-Host "  commit : docs(changelog): release $Version"
+Write-Host "  tag    : $tag"
+if ($Push) { Write-Host "  push   : master, then $tag (triggers the CI release)" }
+$answer = Read-Host "Type 'y' to proceed"
+if ($answer -ne 'y') {
+    git checkout -- CHANGELOG.md
+    Write-Host "Aborted, CHANGELOG.md restored."
+    return
+}
 
-git commit -m $Message
-if ($LASTEXITCODE -ne 0) { throw "git commit failed (exit $LASTEXITCODE)" }
+git add CHANGELOG.md
+if ($LASTEXITCODE -ne 0) { throw "git add failed" }
+git diff --cached --quiet
+if ($LASTEXITCODE -ne 0) {
+    git commit -m "docs(changelog): release $Version"
+    if ($LASTEXITCODE -ne 0) { throw "git commit failed (exit $LASTEXITCODE)" }
+}
 
-# 6) Push (triggers the CI release build).
+git tag $tag
+if ($LASTEXITCODE -ne 0) { throw "git tag failed (exit $LASTEXITCODE)" }
+
 if ($Push) {
-    git push
-    if ($LASTEXITCODE -ne 0) { throw "git push failed (exit $LASTEXITCODE)" }
-    Write-Host "Pushed. CI release build should start (commit contains [release])."
+    git push origin master
+    if ($LASTEXITCODE -ne 0) { throw "git push of master failed (exit $LASTEXITCODE)" }
+    git push origin $tag
+    if ($LASTEXITCODE -ne 0) { throw "git push of $tag failed (exit $LASTEXITCODE)" }
+    Write-Host "Pushed. The CI release build for $tag should start."
 } else {
-    Write-Host "Committed. Run 'git push' to trigger the CI release build."
+    Write-Host "Committed and tagged. To publish: git push origin master; git push origin $tag"
 }

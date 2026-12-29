@@ -18,7 +18,9 @@ if ([string]::IsNullOrWhiteSpace($msbuild)) { throw "MSBuild not found via vswhe
 Write-Host "MSBuild: $msbuild"
 
 if (-not (Get-Command dotnet-gitversion -ErrorAction SilentlyContinue)) {
-    dotnet tool install -g GitVersion.Tool | Out-Host
+    # Pinned to the GitVersion.MsBuild version: 7.x rejects GitVersion.yml and '/output json'.
+    dotnet tool install -g GitVersion.Tool --version 6.7.0 | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "GitVersion.Tool install failed" }
     $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
 }
 # GitVersion stdout can be preceded by log lines on a fresh runner, and the freshly
@@ -35,8 +37,12 @@ if ($jsonStart -lt 0 -or $jsonEnd -le $jsonStart) {
     throw "dotnet-gitversion produced no JSON output"
 }
 $gv = $gvRaw.Substring($jsonStart, ($jsonEnd - $jsonStart + 1)) | ConvertFrom-Json
-$verMajor = [int]$gv.Major; $verMinor = [int]$gv.Minor; $verBuild = [int]$gv.CommitsSinceVersionSource
-Write-Host "Version: $verMajor.$verMinor.$verBuild"
+$verMajor = [int]$gv.Major; $verMinor = [int]$gv.Minor; $verPatch = [int]$gv.Patch
+$commits = [int]$gv.CommitsSinceVersionSource
+# Same rule as SetVersionFromGitVersion in ProjectBuildProperties.targets
+$version = "$($gv.MajorMinorPatch)"
+if ($commits -ne 0) { $version = "$version-dev.$commits" }
+Write-Host "Version: $version"
 
 $header = @'
 #pragma once
@@ -45,8 +51,8 @@ $header = @'
 #define VER_FILE_BUILD    {2}
 #define VER_FILE_REVISION 0
 #define VER_FILEVERSION_STR    "{0}.{1}.{2}.0"
-#define VER_PRODUCTVERSION_STR "{0}.{1}.{2}"
-'@ -f $verMajor, $verMinor, $verBuild
+#define VER_PRODUCTVERSION_STR "{3}"
+'@ -f $verMajor, $verMinor, $verPatch, $version
 [System.IO.File]::WriteAllText("$root\TqkLibrary.ScrcpyNative\version.generated.h", $header + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
 
 Remove-Item -Recurse -Force .\x64\Release\** -ErrorAction SilentlyContinue

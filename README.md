@@ -14,25 +14,32 @@ It pushes the scrcpy server to the device over ADB, then exposes the video, audi
 
 ## Supported scrcpy server versions
 
-Each package bundles a matching `scrcpy-server.jar` — the server must match the client protocol. The bundled version is exposed by `Constant.ScrcpyServerVersion`. Pick the package whose version matches the scrcpy server you want to run.
+Each package bundles a matching `scrcpy-server.jar` — the server must match the client protocol.
 
-| Package branch | scrcpy server |
-|----------------|---------------|
-| 2.4 | 2.4 |
-| 2.5 | 2.5 |
-| 2.6 | 2.6.1 |
-| 2.7 | 2.7 |
-| 3.0 | 3.0 |
-| 3.1 | 3.1 |
-| 3.2 | 3.2 |
-| 3.3 | 3.3.4 |
-| 4.0 | 4.0 |
-| 4.1 | 4.1 |
+Only the latest line gets updates. The older lines (2.4 – 4.1) are no longer maintained; their packages remain available on nuget.org, each bundling the server of the same line.
+
+The package version is not always the server version: read `ScrcpyServerConfig.ScrcpyServerVersion` for the bundled one.
+
+| Package version | scrcpy server |
+|-----------------|---------------|
 
 ## Platform
 
 - Windows x64 / x86 (the native helper `TqkLibrary.ScrcpyNative` ships for `win-x64` and `win-x86`).
-- Targets: .NET Framework 4.6.2, .NET 6 (Windows), .NET 8 (Windows).
+- Targets: .NET Framework 4.6.2, .NET 6 (Windows), .NET 8 (Windows), .NET 10 (Windows).
+
+## Releasing
+
+A release is a tag `vM.N.P` on `master`, and the package version is exactly `M.N.P`. Builds made after a tag get `M.N.P-dev.<commits since the tag>`.
+
+```powershell
+.\Release.ps1 -Version 5.0.0          # update CHANGELOG.md, commit, create the tag v5.0.0
+.\Release.ps1 -Version 5.0.0 -Push    # same, then push master and the tag
+```
+
+To check the build on the CI runner without publishing anything, run the same workflow manually on a branch.
+
+Pushing the tag runs [release.yml](.github/workflows/release.yml): it builds both packages, creates the GitHub Release and pushes them to nuget.org with [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) (OIDC, no API key secret). The nuget.org policy (repository `TqkLibrary.Scrcpy`, workflow `release.yml`, no environment) must cover both package IDs, `TqkLibrary.Scrcpy` and `TqkLibrary.Scrcpy.Wpf`.
 
 ## Credits
 

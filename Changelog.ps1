@@ -4,6 +4,7 @@
 #   .\Changelog.ps1                 # full CHANGELOG.md (all tags + Unreleased)
 #   .\Changelog.ps1 -Latest         # print only the latest released section
 #   .\Changelog.ps1 -Unreleased     # print only commits since the last tag
+#   .\Changelog.ps1 -Version 5.0.0  # label the untagged commits as 5.0.0 (used by Release.ps1)
 #
 # Prefers a locally installed 'git-cliff'; falls back to 'npx git-cliff'
 # (requires Node.js). Install git-cliff for speed: winget install git-cliff
@@ -11,10 +12,12 @@
 param(
     [switch]$Latest,
     [switch]$Unreleased,
-    # Floor for the full changelog: the tag that OPENS the first minor line to show.
-    # Sections are labelled by minor line, so 'v2.4.0' => changelog starts at the 2.4.x line.
-    # Default 'v2.4.0' is the first published scrcpy line; pass '' to include the full history.
-    [string]$Since = 'v2.4.0'
+    # Floor for the full changelog: only commits after this tag are listed. Older releases are
+    # frozen in docs/Changelog-4.x.md. Pass '' to include the full history.
+    [string]$Since = 'v4.1.0',
+    # Version about to be released: the untagged commits get its heading instead of Unreleased.
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +25,7 @@ Set-Location $PSScriptRoot
 
 # Pick the git-cliff runner: native binary first, npx as fallback.
 $cliffArgs = @('--config', "$PSScriptRoot\cliff.toml")
+if ($Version) { $cliffArgs += @('--tag', "v$Version") }
 
 if ($Latest) {
     $cliffArgs += @('--latest')
@@ -60,7 +64,5 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if (-not ($Latest -or $Unreleased)) {
-    Write-Host "CHANGELOG.md regenerated. Review, commit, then tag the release:"
-    Write-Host "  git add CHANGELOG.md"
-    Write-Host "  git commit -m 'docs: update changelog'"
+    Write-Host "CHANGELOG.md regenerated. To release it, use .\Release.ps1 -Version M.N.P"
 }

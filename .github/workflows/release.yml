@@ -1,70 +1,62 @@
 name: Release
 
-# CI build + publish. KHONG chay mac dinh: chi build khi commit (head cua push) chua marker
-# '[release]'. Cung cho chay tay (workflow_dispatch).
-# Mode notes-only: marker '[release_notes_only]' (hoac dispatch voi input release_notes_only)
-# chi sinh lai GitHub Release notes (khong build/pack/upload/nuget); khong tinh HEAD la diem build.
-#
-# Mo hinh /releases: moi dong minor M.N co 1 GitHub Release ten theo tag 'vM.N.0'.
-# Moi lan chay -> build version 'M.N.<so-commit>' -> upload 2 nupkg (Scrcpy + Scrcpy.Wpf) lam
-# asset vao Release 'vM.N.0' + cap nhat notes (tang dan, danh so) cac change ke tu 'vM.N.0'.
-#
-# Trigger: cac branch version (2.4 ... 4.1) + master. Vi master == dong moi nhat, push cung
-# commit len ca hai branch co the trigger 2 lan (vo hai: cung tag, --clobber + --skip-duplicate).
-#
-# Tien dieu kien: tag 'vM.N.0' phai ton tai tren origin truoc (moc GitVersion + ten Release).
-# Push nuget.org chi khi co secret 'nugetKey'.
+# One tag vM.N.P == package version M.N.P == one GitHub Release. Cut it with Release.ps1.
+# To rebuild a release, run this workflow manually and pick the TAG as the ref.
+# Run manually on a BRANCH, it is a dry run: build + pack only, nothing is published.
+# nuget.org push uses Trusted Publishing (OIDC). The nuget.org policy is bound to this file name
+# (release.yml) and to no GitHub environment.
 
 on:
   push:
-    branches:
-      - master
-      - '[0-9]*.[0-9]*'
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
-    inputs:
-      release_notes_only:
-        description: 'Only regenerate GitHub Release notes (skip build/pack/upload/nuget)'
-        type: boolean
-        default: false
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]') || contains(github.event.head_commit.message, '[release_notes_only]')
     runs-on: windows-latest
-    env:
-      # 'true' khi chi sinh notes: dispatch chon release_notes_only, hoac head commit chua '[release_notes_only]'
-      NOTES_ONLY: ${{ inputs.release_notes_only || contains(github.event.head_commit.message, '[release_notes_only]') }}
     steps:
       - name: Checkout (full history + tags)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # The highest target framework is net8.0, and a newer SDK builds older TFMs via
-      # reference packs (net10/9/8 build net6/net7). So any SDK major >= 8 is enough;
-      # only run setup-dotnet when none is present (windows-latest already ships >= 8).
+      # GitVersion fails on a detached tag checkout, and only commits on master get published.
+      - name: Put the tagged commit on a local master branch
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/master
+          if ($LASTEXITCODE -ne 0) { throw "Tag $env:GITHUB_REF_NAME ($env:GITHUB_SHA) is not on origin/master" }
+          git checkout -B master $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "git checkout failed" }
+
+      # The highest target framework is net10.0, and a newer SDK builds older TFMs via
+      # reference packs. So any SDK major >= 10 is enough; only run setup-dotnet when
+      # none is present.
       - name: Check installed .NET SDKs
-        if: env.NOTES_ONLY != 'true'
         id: dotnet_check
         shell: pwsh
         run: |
           $sdks = if (Get-Command dotnet -ErrorAction SilentlyContinue) { @(dotnet --list-sdks 2>$null) } else { @() }
-          $haveSdk = [bool]($sdks | Where-Object { if ($_ -match '^(\d+)\.') { [int]$Matches[1] -ge 8 } })
+          $haveSdk = [bool]($sdks | Where-Object { if ($_ -match '^(\d+)\.') { [int]$Matches[1] -ge 10 } })
           $install = -not $haveSdk
           Add-Content -Path $env:GITHUB_OUTPUT -Value "install=$($install.ToString().ToLower())"
           Write-Host "Installed SDKs:`n$($sdks -join "`n")"
-          Write-Host "Have .NET SDK >= 8: $haveSdk  -> install=$install"
+          Write-Host "Have .NET SDK >= 10: $haveSdk  -> install=$install"
 
       - name: Setup .NET
-        if: ${{ env.NOTES_ONLY != 'true' && steps.dotnet_check.outputs.install == 'true' }}
+        if: ${{ steps.dotnet_check.outputs.install == 'true' }}
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Install git-cliff
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           $ver = "2.13.1"
@@ -77,132 +69,82 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
 
       - name: "Build + pack (native x64/Win32 + managed: Scrcpy + Scrcpy.Wpf)"
-        if: env.NOTES_ONLY != 'true'
         shell: pwsh
-        run: ./.github/workflows/BuildCI.ps1   # build + pack only; nuget push handled below
+        run: ./.github/workflows/BuildCI.ps1   # build + pack only; publishing is below
 
-      - name: Create/update Release, upload nupkg, push nuget
+      - name: Upload packages of a dry run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: ./TqkLibrary.Scrcpy*/bin/Release/*.nupkg
+          if-no-files-found: error
+
+      - name: Create/update Release and upload nupkg
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          NUGET_KEY: ${{ secrets.nugetKey }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $notesOnly = $env:NOTES_ONLY -eq 'true'
-          if ($notesOnly) {
-            # Notes-only: khong co nupkg -> suy M.N tu ten branch (2.4 ... 4.1);
-            # branch khac (master) thi lay tag gan nhat trong lich su.
-            $bn = $env:GITHUB_REF_NAME
-            if ($bn -match '^(\d+)\.(\d+)$') { $major = $Matches[1]; $minor = $Matches[2] }
-            else {
-              $near = "$(git describe --tags --abbrev=0 --match "v[0-9]*")".Trim()
-              if ($near -notmatch '^v(\d+)\.(\d+)\.') { throw "Cannot derive minor line from branch '$bn' / tag '$near'" }
-              $major = $Matches[1]; $minor = $Matches[2]
-            }
-          } else {
-            $core = Get-ChildItem ./TqkLibrary.Scrcpy/bin/Release/*.nupkg | Select-Object -First 1
-            $wpf  = Get-ChildItem ./TqkLibrary.Scrcpy.Wpf/bin/Release/*.nupkg | Select-Object -First 1
-            if (-not $core) { throw "No TqkLibrary.Scrcpy .nupkg produced by BuildCI.ps1" }
-            if (-not $wpf)  { throw "No TqkLibrary.Scrcpy.Wpf .nupkg produced by BuildCI.ps1" }
-            if ($core.BaseName -notmatch '\.(\d+)\.(\d+)\.(\d+)$') { throw "Cannot parse version from $($core.Name)" }
-            $major = $Matches[1]; $minor = $Matches[2]
-          }
-          $tag = "v$major.$minor.0"   # tags carry the 'v' prefix (v2.4.0 ... v4.0.0)
-          $mn  = "$major.$minor"
-          if ($notesOnly) { Write-Host "notes-only  release-tag=$tag" }
-          else { Write-Host "core=$($core.Name)  wpf=$($wpf.Name)  release-tag=$tag" }
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
 
-          # Release notes: moi BUILD la 1 header '- M.N.<zzz>' voi zzz = rev-list --count tag..R
-          # (khop version nupkg vi GitVersion dem MOI commit). Diem build R = cac commit
-          # first-parent co marker '[release]' + HEAD hien tai (build cua run nay, khong trung
-          # neu HEAD chinh la [release]). Muc con '  + ...' = moi commit moi reachable trong
-          # (R_truoc..R] — tu nhien gom ca commit merge tu branch khac (vd fix tren 2.4).
-          # git-cliff chi format tung commit, moi dong prefix '__SHA_<sha>__' de tra cuu.
-          # Range cho git-cliff lay tu '<commit cua tag>^' de CO ca chinh commit mang tag
-          # (vd 'feat!: support scrcpy server 4.1' = build M.N.0); dau range cua git la
-          # exclusive nen '<tag>..HEAD' se bo mat commit do.
-          $tagCommit = "$(git rev-list -n 1 $tag)".Trim()
-          $tagParent = "$(git rev-parse --verify --quiet "$tagCommit^")".Trim()
-          $cliffRange = if ($tagParent) { "$tagCommit^..HEAD" } else { "$tag..HEAD" }
-          $lineOf = @{}
-          foreach ($l in @(git-cliff --config cliff-release.toml $cliffRange)) {
-            if ($l -match '^__SHA_([0-9a-f]+)__ (.*)$') { $lineOf[$Matches[1]] = $Matches[2] }
-          }
-          $fps = @(git rev-list --first-parent --reverse "$tag..HEAD")
-          $points = @($fps | Where-Object { (git log -1 --format=%B $_) -match '\[release\]' })
-          if (-not $notesOnly -and $fps.Count -gt 0 -and ($points.Count -eq 0 -or $points[-1] -ne $fps[-1])) {
-            $points += $fps[-1]   # HEAD = build dang phat hanh boi run nay (bo qua khi notes-only)
-          }
-          # Diem noi tiep dong truoc: dong M.N bat dau tu commit nao cua dong truoc (vd 4.1.0
-          # noi tiep 4.0.<K>) - de nguoi doc biet release nay ke thua tu ban nao.
-          # prevTag = tag 'vX.Y.0' lon nhat la ancestor cua commit tag hien tai;
-          # base = merge-base(tag, branch cua dong truoc) = commit cuoi cua dong truoc ma tag nay
-          # chua; K = rev-list --count prevTag..base (dem MOI commit, cung cach nhu GitVersion).
-          $baseLine = $null
-          if ($tagParent) {
-            $prevTag = @(git tag --list 'v[0-9]*' --merged "$tagCommit^" --sort=-v:refname) |
-              Where-Object { $_ -ne $tag } | Select-Object -First 1
-            if ($prevTag -match '^v(\d+\.\d+)\.\d+$') {
-              $prevMn = $Matches[1]
-              # Branch cua dong truoc (vd 'origin/4.0' / '4.0'); khong co thi lui ve parent dau.
-              $prevRef = @("origin/$prevMn", $prevMn) |
-                Where-Object { "$(git rev-parse --verify --quiet "$_^{commit}")".Trim() } |
-                Select-Object -First 1
-              $base = if ($prevRef) { "$(git merge-base $tagCommit $prevRef)".Trim() }
-                      else { "$(git rev-list -n 1 "$tagCommit^")".Trim() }
-              if ($base) {
-                $k = [int](git rev-list --count "$prevTag..$base")
-                $baseLine = "Continues the $prevMn line from [$prevMn.$k](__REPO__/commit/$base)"
-                Write-Host "branch point: $mn.0 <- $prevMn.$k ($base)"
-              }
+          $core = "./TqkLibrary.Scrcpy/bin/Release/TqkLibrary.Scrcpy.$version.nupkg"
+          $wpf = "./TqkLibrary.Scrcpy.Wpf/bin/Release/TqkLibrary.Scrcpy.Wpf.$version.nupkg"
+          foreach ($package in @($core, $wpf)) {
+            if (-not (Test-Path $package)) {
+              $built = Get-ChildItem ./TqkLibrary.Scrcpy/bin/Release/*.nupkg, ./TqkLibrary.Scrcpy.Wpf/bin/Release/*.nupkg
+              throw "Version mismatch with tag $tag : $package not found (built: $($built.Name -join ', '))"
             }
           }
 
-          $out = New-Object System.Collections.Generic.List[string]
-          $prev = $tag
-          foreach ($r in $points) {
-            $n = [int](git rev-list --count "$tag..$r")
-            # Header luon hien, ke ca nhom rong (build khong co thay doi thuoc loai hien thi)
-            $out.Add("- $mn.$n")
-            foreach ($c in @(git rev-list --reverse $r --not $prev)) {
-              if ($lineOf.ContainsKey($c)) { $out.Add("  + $($lineOf[$c])") }
-            }
-            $prev = $r
-          }
-          # Build M.N.0 = chinh commit mang tag (tinh nang khai sinh dong nay). Chi hien khi
-          # commit do theo Conventional Commits (co trong $lineOf) de khong sinh header rong
-          # o cac dong cu (vd 'bumb 2.5', 'Support scrcpy server 4.0').
-          if ($lineOf.ContainsKey($tagCommit)) {
-            $out.Insert(0, "  + $($lineOf[$tagCommit])")
-            $out.Insert(0, "- $mn.0")
-          }
-          # Dong dau notes: cho biet dong nay noi tiep tu ban nao cua dong truoc.
-          if ($baseLine) { $out.Insert(0, ''); $out.Insert(0, $baseLine) }
-          $notes = ($out -join "`n").Trim()
-          # Link commit trong tung muc: template emit '__REPO__' -> URL repo hien tai
-          $notes = $notes -replace '__REPO__', "$($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)"
+          # Release notes: commits since the previous release tag (whole history for the first one).
+          $previous = git describe --tags --abbrev=0 --match "v[0-9]*.[0-9]*.[0-9]*" "$tag^"
+          if ($LASTEXITCODE -eq 0) { $range = "$previous..$tag" } else { $range = $tag }
+          Write-Host "release notes range: $range"
+          $notesFile = Join-Path $env:RUNNER_TEMP "RELEASE_NOTES.md"
+          git-cliff --config cliff-release.toml --output $notesFile $range
+          if ($LASTEXITCODE -ne 0) { throw "git-cliff failed" }
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          $notes = [System.IO.File]::ReadAllText($notesFile, $utf8).Trim()
+          $notes = $notes.Replace('__REPO__', "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY")
           if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "Release $tag" }
-          Set-Content -Path RELEASE_NOTES.md -Value $notes -Encoding utf8
+          [System.IO.File]::WriteAllText($notesFile, $notes, $utf8)
 
-          # Tao Release 'vM.N.0' neu chua co (tren tag da ton tai), neu co thi cap nhat notes.
+          # A non-zero exit here only means the release does not exist yet.
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release edit $tag --notes-file RELEASE_NOTES.md
+            gh release edit $tag --notes-file $notesFile
           } else {
-            gh release create $tag --title $tag --notes-file RELEASE_NOTES.md --verify-tag
+            gh release create $tag --title $tag --notes-file $notesFile --verify-tag
           }
+          if ($LASTEXITCODE -ne 0) { throw "gh release create/edit failed" }
 
-          if ($notesOnly) {
-            Write-Host "notes-only mode -> skip nupkg upload & nuget push"
-          } else {
-            # Dinh kem ca 2 nupkg cua lan build nay (clobber neu rebuild cung version).
-            gh release upload $tag $core.FullName $wpf.FullName --clobber
+          gh release upload $tag $core $wpf --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
 
-            # Push nuget.org chi khi co secret nugetKey (push core truoc vi Wpf phu thuoc no).
-            if (-not [string]::IsNullOrWhiteSpace($env:NUGET_KEY)) {
-              dotnet nuget push $core.FullName -k $env:NUGET_KEY -s https://api.nuget.org/v3/index.json --skip-duplicate
-              dotnet nuget push $wpf.FullName  -k $env:NUGET_KEY -s https://api.nuget.org/v3/index.json --skip-duplicate
-            } else {
-              Write-Host "No 'nugetKey' secret -> skip nuget.org push"
-            }
+      # The temporary API key is short-lived, so log in right before the push.
+      - name: NuGet login (Trusted Publishing)
+        if: github.ref_type == 'tag'
+        uses: NuGet/login@v1
+        id: nuget_login
+        with:
+          user: tqk2811
+
+      - name: Push to nuget.org
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          NUGET_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          # Core first: the Wpf package depends on it.
+          $packages = @(
+            "./TqkLibrary.Scrcpy/bin/Release/TqkLibrary.Scrcpy.$version.nupkg",
+            "./TqkLibrary.Scrcpy.Wpf/bin/Release/TqkLibrary.Scrcpy.Wpf.$version.nupkg"
+          )
+          foreach ($package in $packages) {
+            dotnet nuget push $package -k $env:NUGET_KEY -s https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "dotnet nuget push failed: $package" }
           }

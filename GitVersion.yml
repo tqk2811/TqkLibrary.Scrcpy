@@ -1,16 +1,15 @@
+# Version = latest reachable tag vM.N.P; the commit count after it is the dev suffix.
+# 'main' covers both master and main: a separate 'master' key is not picked up as a
+# source branch, and feature branches then fail as orphaned.
 deployment-mode: ManualDeployment
 tag-prefix: '[vV]?'
 branches:
-  master:
-    regex: ^master$
-    increment: None
-    label: ''
   main:
-    regex: ^main$
+    regex: ^(master|main)$
     increment: None
     label: ''
-  version-branch:
-    regex: .*
+  unknown:
+    regex: ^(?!master$|main$).+
     increment: None
-    source-branches: []
+    source-branches: [main]
     label: ''
