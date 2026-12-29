@@ -21,6 +21,27 @@
 - Vì sao nên làm: gọi `GetAudioStream` trên phiên không audio là lỗi dễ mắc, hậu quả là treo thread đọc và ngốn CPU mà không báo gì. Hướng sửa: phân biệt "không có audio" với "chưa có frame", rồi trả 0 hoặc ném lỗi.
 - Ngày ghi: 2026-12-29.
 
+### [Vừa] `OnDisconnect` bắn nhiều lần, có thể làm mất phiên vừa kết nối lại
+
+- Vấn đề: sự kiện bắn một lần cho mỗi luồng (video, audio, control) và cả khi gọi `Stop()`. Handler của lần bắn đầu đã kết nối lại thì lần bắn sau của phiên cũ có thể dừng phiên mới.
+- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs` (`onDisconnect`), `TqkLibrary.ScrcpyNative/Scrcpy.cpp` (`FireDisconnectCallback`).
+- Vì sao nên làm: ứng dụng tự kết nối lại dễ gặp. Sửa: gắn số phiên vào callback, chỉ xử lý lần đầu của đúng phiên. Thấy khi đọc code, chưa tái hiện.
+- Ngày ghi: 2026-12-29.
+
+### [Thấp] `ConnectionTimeout = 0` không nhất quán khi có video
+
+- Vấn đề: bước accept coi 0 là chờ không hạn, còn native chờ frame đầu 0 ms nên kết nối gần như luôn thất bại; số âm thì cả hai chờ vô hạn.
+- Vị trí: `TqkLibrary.Scrcpy/Configs/ScrcpyDeployConfig.cs`, `TqkLibrary.ScrcpyNative/Video.cpp`.
+- Vì sao nên làm: cùng một giá trị mang hai nghĩa. Thấy khi đọc code, chưa tái hiện.
+- Ngày ghi: 2026-12-29.
+
+### [Thấp] `SwipeSpeed`/`SwipeSpeedAsync` có thể lệch điểm đích ở bước cuối
+
+- Vấn đề: chia nguyên làm lần MOVE cuối không trùng điểm đích, UP nhảy thẳng tới đích.
+- Vị trí: `TqkLibrary.Scrcpy/ScrcpyControlHelper.cs`.
+- Vì sao nên làm: cử chỉ kết thúc bằng một cú nhảy nhỏ. Sửa giống `Swipe`: gửi MOVE tới đích trước UP.
+- Ngày ghi: 2026-12-29.
+
 ### [Thấp] Đối tượng không Dispose bị giữ sống tới hết process
 
 - Vấn đề: constructor đăng ký `AppDomain.ProcessExit += TerminationHandler`, delegate này giữ tham chiếu tới instance nên finalizer `~Scrcpy` không bao giờ chạy được; quên `Dispose` thì handle native và delegate bị giữ tới lúc thoát app. Finalizer (nếu chạy) lại gọi `Stop()` và `countdownEvent.Wait()` trên object managed, không an toàn trong finalizer.
