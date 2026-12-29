@@ -239,10 +239,9 @@ bool VideoDecoder::PublishScratchFrame() {
 		((_decoding_frame->format == AV_PIX_FMT_D3D11 && _decoding_frame->hw_frames_ctx != nullptr) ||
 			_decoding_frame->format == AV_PIX_FMT_YUV420P))//on AV_PIX_FMT_D3D11 false or AV_HWDEVICE_TYPE_NONE
 	{
-		if (this->m_d3d11_inputNv12->Initialize(this->m_d3d11->GetDevice(), _decoding_frame->width, _decoding_frame->height))
-		{
-			result = this->m_d3d11_inputNv12->Copy(this->m_d3d11->GetDevice(), this->m_d3d11->GetDeviceContext(), _decoding_frame, this->_isHwShaderResourcePool);
-		}
+		// Without its textures the renderer has nothing valid to draw, so a failure ends the stream.
+		result = this->m_d3d11_inputNv12->Initialize(this->m_d3d11->GetDevice(), _decoding_frame->width, _decoding_frame->height) &&
+			this->m_d3d11_inputNv12->Copy(this->m_d3d11->GetDevice(), this->m_d3d11->GetDeviceContext(), _decoding_frame, this->_isHwShaderResourcePool);
 	}
 	_mtx_frame.unlock();
 

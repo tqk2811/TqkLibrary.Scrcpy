@@ -17,11 +17,16 @@ bool InputTextureNv12Class::Initialize(ID3D11Device* device, int width, int heig
 
 	this->Shutdown();
 
+	// 4:2:0 chroma covers 2x2 pixels, so an odd frame size has one more chroma column/row than size / 2
+	// and D3D11 only accepts even NV12 textures.
+	const int chromaWidth = (width + 1) / 2;
+	const int chromaHeight = (height + 1) / 2;
+
 	D3D11_TEXTURE2D_DESC texDesc_nv12;
 	ZeroMemory(&texDesc_nv12, sizeof(texDesc_nv12));
 	texDesc_nv12.Format = DXGI_FORMAT_NV12;
-	texDesc_nv12.Width = width;
-	texDesc_nv12.Height = height;
+	texDesc_nv12.Width = chromaWidth * 2;
+	texDesc_nv12.Height = chromaHeight * 2;
 	texDesc_nv12.ArraySize = 1;
 	texDesc_nv12.MipLevels = 1;
 	texDesc_nv12.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -67,8 +72,8 @@ bool InputTextureNv12Class::Initialize(ID3D11Device* device, int width, int heig
 	if (FAILED(hr)) return false;
 
 	D3D11_TEXTURE2D_DESC chromaDesc = { 0 };
-	chromaDesc.Width = width / 2;
-	chromaDesc.Height = height / 2;
+	chromaDesc.Width = chromaWidth;
+	chromaDesc.Height = chromaHeight;
 	chromaDesc.MipLevels = 1;
 	chromaDesc.ArraySize = 1;
 	chromaDesc.Format = DXGI_FORMAT_R8_UNORM;
@@ -106,6 +111,9 @@ bool InputTextureNv12Class::Initialize(ID3D11Device* device, int width, int heig
 }
 
 void InputTextureNv12Class::Shutdown() {
+	m_width = 0;
+	m_height = 0;
+
 	m_texture_nv12.Reset();
 	m_texture_y.Reset();
 	m_texture_u.Reset();
@@ -148,9 +156,9 @@ bool InputTextureNv12Class::Copy(ID3D11Device* device, ID3D11DeviceContext* devi
 
 		D3D11_BOX box{ 0 };
 		box.left = 0;
-		box.right = sourceFrame->width;
+		box.right = (sourceFrame->width + 1) / 2 * 2;//must be even for NV12
 		box.top = 0;
-		box.bottom = sourceFrame->height;
+		box.bottom = (sourceFrame->height + 1) / 2 * 2;
 		box.front = 0;
 		box.back = 1;//https://docs.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-copysubresourceregion
 
@@ -164,7 +172,7 @@ bool InputTextureNv12Class::Copy(ID3D11Device* device, ID3D11DeviceContext* devi
 	else if (sourceFrame->format == AV_PIX_FMT_YUV420P)
 	{
 		this->m_isZeroCopy = false;
-		INT uv_height = sourceFrame->height / 2;
+		INT uv_height = (sourceFrame->height + 1) / 2;
 		INT64 y_size = sourceFrame->linesize[0] * sourceFrame->height;
 		INT64 uv_size = sourceFrame->linesize[1] * uv_height;
 
