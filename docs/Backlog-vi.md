@@ -7,6 +7,20 @@
 - Vì sao: consumer `ScrcpyAudioStream` đọc chậm hơn ~1 frame (10-20 ms) là audio bị rỗ/nhảy. Sửa: dùng hàng đợi frame (hoặc FIFO `AVAudioFifo`) có giới hạn.
 - Ngày ghi: 2026-11-30
 
+### [Vừa] `Stop` không huỷ được `Connect` đang chạy, handle gán sau `Stop` bị rò tới khi GC
+
+- Vấn đề: `Stop` chỉ dừng instance native đã có, nên gọi `Stop` lúc `Connect` còn đang chờ thì không có tác dụng, `Connect` vẫn chạy tiếp và có thể trả true. Nếu `Stop` (hoặc disconnect callback) chạy xen giữa lúc `ScrcpyConnect` trả true và lúc gán `_serverProcess`/`_activeSockets` thì hai trường này được gán sau khi `Stop` đã dọn xong: process adb và socket không ai đóng cho tới lần `Stop` sau hoặc khi GC.
+- Vị trí: `TqkLibrary.Scrcpy/Scrcpy.cs:351-357`, `TqkLibrary.Scrcpy/Scrcpy.cs:474-491`.
+- Vì sao nên làm: người dùng bấm dừng trong lúc đang kết nối thì vẫn thành phiên mới; mất kết nối ngay lúc vừa kết nối xong thì sót server process. Hướng sửa: token huỷ riêng cho mỗi lần `Connect`, kiểm lại sau khi gán handle; không giữ khoá qua lệnh adb.
+- Ngày ghi: 2026-12-29.
+
+### [Vừa] `ScrcpyAudioStream.Read` chiếm 100% một nhân CPU khi phiên không có audio
+
+- Vấn đề: phiên không bật audio thì `Scrcpy::ReadAudioRaw` để `waitHandle` là NULL nên trả -1 ngay, không chờ `waitFrameTime`; vòng `while (true)` của `Read` lặp lại liên tục tới khi mất kết nối.
+- Vị trí: `TqkLibrary.ScrcpyNative/Scrcpy.cpp:196-227`, `TqkLibrary.Scrcpy/ScrcpyAudioStream.cs:75-105`.
+- Vì sao nên làm: gọi `GetAudioStream` trên phiên không audio là lỗi dễ mắc, hậu quả là treo thread đọc và ngốn CPU mà không báo gì. Hướng sửa: phân biệt "không có audio" với "chưa có frame", rồi trả 0 hoặc ném lỗi.
+- Ngày ghi: 2026-12-29.
+
 ### [Thấp] Đối tượng không Dispose bị giữ sống tới hết process
 
 - Vấn đề: constructor đăng ký `AppDomain.ProcessExit += TerminationHandler`, delegate này giữ tham chiếu tới instance nên finalizer `~Scrcpy` không bao giờ chạy được; quên `Dispose` thì handle native và delegate bị giữ tới lúc thoát app. Finalizer (nếu chạy) lại gọi `Stop()` và `countdownEvent.Wait()` trên object managed, không an toàn trong finalizer.
