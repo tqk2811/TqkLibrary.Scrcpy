@@ -161,6 +161,15 @@ namespace TqkLibrary.Scrcpy.Configs
         }
 
         /// <summary>
+        /// Run the virtual display created by <see cref="NewDisplay"/> in desktop mode.<br></br>
+        /// Requires <see cref="VdSystemDecorations"/> to stay true (the official client rejects the combination).<br></br>
+        /// Default: false (omit)<br></br>
+        /// scrcpy 5.2 (--vd-desktop-mode)
+        /// </summary>
+        [OptionName("vd_desktop_mode")]
+        public bool VdDesktopMode { get; set; } = false;
+
+        /// <summary>
         /// Set the policy for the IME (input method, e.g. soft keyboard) on the captured display.<br></br>
         /// Default: null (omit — server default)<br></br>
         /// scrcpy 3.2 (--display-ime-policy)
@@ -210,6 +219,7 @@ namespace TqkLibrary.Scrcpy.Configs
             if (!VdDestroyContent)
                 yield return "vd_destroy_content=false";
             yield return this._GetArgument(x => x.VdName, x => !string.IsNullOrEmpty(x));
+            yield return this._GetArgument(x => x.VdDesktopMode, VdDesktopMode);
             if (DisplayImePolicy.HasValue)
                 yield return $"display_ime_policy={DisplayImePolicy.Value.ToString().ToLowerInvariant()}";
             yield return this._GetArgument(x => x.KeepActive, KeepActive);

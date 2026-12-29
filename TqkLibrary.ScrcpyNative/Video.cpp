@@ -80,7 +80,7 @@ void Video::threadStart() {
 		|| codecId == AV_CODEC_ID_H265;
 
 
-	// scrcpy v4.0 wire format, verified unchanged through v5.1 (ref app/src/demuxer.c):
+	// scrcpy v4.0 wire format, verified unchanged through v5.2 (ref app/src/demuxer.c):
 	// After codec_id, the video stream begins with a 12-byte "session" header
 	// (MSB of byte 0 set) carrying the initial width/height. It replaces the
 	// old 8-byte width/height block. The decoder re-derives the frame size from

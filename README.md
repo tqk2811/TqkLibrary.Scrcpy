@@ -24,6 +24,7 @@ The package version is not always the server version: read `ScrcpyServerConfig.S
 |-----------------|---------------|
 | 5.0.0 | 5.0.1 |
 | 5.1.0 | 5.1 |
+| 5.2.0 | 5.2 |
 
 ## Platform
 
