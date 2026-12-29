@@ -235,7 +235,7 @@ namespace TqkLibrary.Scrcpy
 
             int scid = config.ServerConfig?.SCID ?? -1;
             if (scid != -1)
-                scidPrefix += $"_{(scid & 0x7FFFFFFF):x}";
+                scidPrefix += $"_{(scid & 0x7FFFFFFF):x8}";// the server builds its socket name with %08x
 
             int backlog = (nativeConfig.IsVideo ? 1 : 0) + (nativeConfig.IsAudio ? 1 : 0) + (nativeConfig.IsControl ? 1 : 0);
 
