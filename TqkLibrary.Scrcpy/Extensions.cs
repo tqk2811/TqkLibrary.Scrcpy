@@ -107,7 +107,7 @@ namespace TqkLibrary.Scrcpy
                 {
                     if (select is bool b)
                     {
-                        return $"{optionNameAttribute.Name}={b.ToString().ToLower()}";
+                        return $"{optionNameAttribute.Name}={b.ToString().ToLowerInvariant()}";
                     }
                     else if (select is Enum @enum)
                     {

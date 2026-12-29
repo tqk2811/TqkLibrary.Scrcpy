@@ -172,7 +172,7 @@ namespace TqkLibrary.Scrcpy.Configs
             yield return ScrcpyServerVersion;
             yield return this._GetArgument(x => x.IsVideo, !IsVideo);
             yield return this._GetArgument(x => x.IsControl, !IsControl);
-            yield return this._GetArgument(x => x.SCID, x => x != -1, x => $"{SCID & 0x7FFFFFFF:X4}".ToLower());
+            yield return this._GetArgument(x => x.SCID, x => x != -1, x => $"{SCID & 0x7FFFFFFF:X4}".ToLowerInvariant());
             yield return this._GetArgument(x => x.ClipboardAutosync, !ClipboardAutosync);
             yield return this._GetArgument(x => x.Cleanup, !Cleanup);
             yield return this._GetArgument(x => x.TunnelForward, TunnelForward);
@@ -184,10 +184,10 @@ namespace TqkLibrary.Scrcpy.Configs
             if (!VdDestroyContent)
                 yield return "vd_destroy_content=false";
             if (DisplayImePolicy.HasValue)
-                yield return $"display_ime_policy={DisplayImePolicy.Value.ToString().ToLower()}";
+                yield return $"display_ime_policy={DisplayImePolicy.Value.ToString().ToLowerInvariant()}";
             yield return this._GetArgument(x => x.KeepActive, KeepActive);
             yield return this._GetArgument(x => x.IgnoreVideoEncoderConstraints, IgnoreVideoEncoderConstraints);
-            if (IsVideo) yield return this._GetArgument(x => x.VideoSource, x => x != VideoSource.Display, x => x.ToString().ToLower());
+            if (IsVideo) yield return this._GetArgument(x => x.VideoSource, x => x != VideoSource.Display, x => x.ToString().ToLowerInvariant());
         }
         /// <summary>
         ///
