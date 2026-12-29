@@ -3,7 +3,8 @@
 class Audio
 {
 public:
-	Audio(Scrcpy* scrcpy, SOCKET sock, const ScrcpyNativeConfig& nativeConfig);
+	/// <param name="newFrameEvent">manual-reset event owned by Scrcpy, set after each decoded frame</param>
+	Audio(Scrcpy* scrcpy, SOCKET sock, const ScrcpyNativeConfig& nativeConfig, HANDLE newFrameEvent);
 	~Audio();
 	void Start();
 	void Stop();
@@ -11,18 +12,17 @@ public:
 
 	INT64 ReadAudioFrame(AVFrame* pFrame, INT64 last_pts);
 	INT64 ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, INT32 outSampleRate, AVSampleFormat outSampleFmt, INT64 last_pts, INT32* outBytesWritten);
-	HANDLE GetWaitHanlde();
 
 private:
 	ScrcpyNativeConfig _nativeConfig{};
 	Scrcpy* _scrcpy;
+	HANDLE _newFrameEvent{ NULL };//not owned
 
 	bool _isStopped = false;
 
 	//need delete
 	AudioDecoder* _audioDecoder{ nullptr };
 	SocketWrapper* _audioSock{ nullptr };
-	HANDLE _mtx_waitNextFrame{ NULL };
 
 
 

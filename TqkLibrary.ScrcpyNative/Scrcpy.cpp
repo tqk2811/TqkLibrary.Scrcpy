@@ -2,10 +2,14 @@
 #include "Scrcpy_pch.h"
 
 Scrcpy::Scrcpy() {
+	// On failure (NULL) Audio::Init refuses to start, so a session with audio fails to connect.
+	this->_audioFrameEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
 }
 
 Scrcpy::~Scrcpy() {
-	Stop();
+	Stop();//joins the audio thread, the last user of the event
+	if (this->_audioFrameEvent != NULL)
+		CloseHandle(this->_audioFrameEvent);
 }
 
 bool Scrcpy::Connect(const ScrcpyNativeConfig& nativeConfig, SOCKET videoSock, SOCKET audioSock, SOCKET controlSock) {
@@ -185,6 +189,10 @@ void Scrcpy::UhdiOutputCallback(UINT16 id, UINT16 size, const BYTE* buff) {
 	if (this->_uhdiOutputDelegate) this->_uhdiOutputDelegate(id, size, buff);
 }
 
+HANDLE Scrcpy::GetAudioFrameEvent() {
+	return this->_audioFrameEvent;
+}
+
 INT64 Scrcpy::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, INT32 outSampleRate, INT32 outSampleFmt, INT64 last_pts, DWORD waitFrameTime, INT32* outBytesWritten)
 {
 	INT64 result = -1;
@@ -194,7 +202,7 @@ INT64 Scrcpy::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, 
 	if (this->_scrcpyInstance != nullptr &&
 		this->_scrcpyInstance->_audio != nullptr)
 	{
-		waitHandle = this->_scrcpyInstance->_audio->GetWaitHanlde();
+		waitHandle = this->_audioFrameEvent;
 		ResetEvent(waitHandle);
 		result = this->_scrcpyInstance->_audio->ReadAudioRaw(buffer, bufferSize, outNbChannels, outSampleRate, (AVSampleFormat)outSampleFmt, last_pts, outBytesWritten);
 	}
@@ -228,7 +236,7 @@ INT64 Scrcpy::ReadAudioFrame(AVFrame* pFrame, INT64 last_pts, DWORD waitFrameTim
 		this->_scrcpyInstance->_audio != nullptr
 		)
 	{
-		waitHandle = this->_scrcpyInstance->_audio->GetWaitHanlde();
+		waitHandle = this->_audioFrameEvent;
 		ResetEvent(waitHandle);
 		result = this->_scrcpyInstance->_audio->ReadAudioFrame(pFrame, last_pts);
 	}

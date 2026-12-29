@@ -38,7 +38,7 @@ bool ScrcpyInstance::Connect(SOCKET videoSock, SOCKET audioSock, SOCKET controlS
 	}
 
 	if (this->_nativeConfig.IsAudio) {
-		this->_audio = new Audio(this->_scrcpy, audioSock, this->_nativeConfig);
+		this->_audio = new Audio(this->_scrcpy, audioSock, this->_nativeConfig, this->_scrcpy->GetAudioFrameEvent());
 		if (!this->_audio->Init()) return false;
 	}
 

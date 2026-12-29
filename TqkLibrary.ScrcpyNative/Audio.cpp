@@ -1,10 +1,11 @@
 #include "pch.h"
 #include "Scrcpy_pch.h"
 
-Audio::Audio(Scrcpy* scrcpy, SOCKET sock, const ScrcpyNativeConfig& nativeConfig) {
+Audio::Audio(Scrcpy* scrcpy, SOCKET sock, const ScrcpyNativeConfig& nativeConfig, HANDLE newFrameEvent) {
 	this->_scrcpy = scrcpy;
 	this->_audioSock = new SocketWrapper(sock);
 	this->_nativeConfig = nativeConfig;
+	this->_newFrameEvent = newFrameEvent;
 }
 Audio::~Audio() {
 	if (this->_audioDecoder)
@@ -12,8 +13,6 @@ Audio::~Audio() {
 	delete this->_audioSock;
 	if (this->_threadHandle != NULL)
 		CloseHandle(this->_threadHandle);
-	if (this->_mtx_waitNextFrame != NULL)
-		CloseHandle(this->_mtx_waitNextFrame);
 }
 void Audio::Start() {
 	//
@@ -33,8 +32,7 @@ void Audio::Stop() {
 		WaitForSingleObject(this->_threadHandle, INFINITE);
 }
 bool Audio::Init() {
-	this->_mtx_waitNextFrame = CreateEvent(NULL, TRUE, FALSE, NULL);
-	if (this->_mtx_waitNextFrame == NULL)
+	if (this->_newFrameEvent == NULL)
 		return false;
 
 	return this->_audioSock->ChangeBlockMode(true);
@@ -48,9 +46,6 @@ INT64 Audio::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, I
 {
 	if (this->_audioDecoder == nullptr) return -1;
 	return this->_audioDecoder->ReadAudioRaw(buffer, bufferSize, outNbChannels, outSampleRate, outSampleFmt, last_pts, outBytesWritten);
-}
-HANDLE Audio::GetWaitHanlde() {
-	return this->_mtx_waitNextFrame;
 }
 DWORD Audio::MyThreadFunction(LPVOID lpParam) {
 	Audio* audio = (Audio*)lpParam;
@@ -88,7 +83,7 @@ void Audio::threadStart() {
 #endif
 			if (this->_audioDecoder->Decode(&packet))
 			{
-				SetEvent(this->_mtx_waitNextFrame);
+				SetEvent(this->_newFrameEvent);
 			}
 			else
 			{
