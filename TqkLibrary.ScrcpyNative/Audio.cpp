@@ -81,15 +81,14 @@ void Audio::threadStart() {
 #if _DEBUG
 			printf(std::string("Audio pts:").append(std::to_string(packet.pts)).append("  ,len:").append(std::to_string(packet.size)).append("\r\n").c_str());
 #endif
-			if (this->_audioDecoder->Decode(&packet))
-			{
-				SetEvent(this->_newFrameEvent);
-			}
-			else
+			DecodeResult decodeResult = this->_audioDecoder->Decode(&packet);
+			if (decodeResult == DecodeResult::Error)
 			{
 				av_packet_unref(&packet);
 				return;
 			}
+			if (decodeResult == DecodeResult::Frame)
+				SetEvent(this->_newFrameEvent);
 		}
 		av_packet_unref(&packet);
 	}

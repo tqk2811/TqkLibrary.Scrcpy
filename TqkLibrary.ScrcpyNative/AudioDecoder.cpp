@@ -11,6 +11,7 @@ AudioDecoder::AudioDecoder(const AVCodec* codec, const ScrcpyNativeConfig& nativ
 AudioDecoder::~AudioDecoder() {
 	avcodec_free_context(&_codec_ctx);
 	if (this->_decoding_frame != NULL) av_frame_free(&_decoding_frame);
+	if (this->_scratch_frame != NULL) av_frame_free(&_scratch_frame);
 }
 
 bool AudioDecoder::Init() {
@@ -26,17 +27,21 @@ bool AudioDecoder::Init() {
 	if (this->_decoding_frame == NULL)
 		return FALSE;
 
+	this->_scratch_frame = av_frame_alloc();
+	if (this->_scratch_frame == NULL)
+		return FALSE;
+
 	if (!avcheck(avcodec_open2(this->_codec_ctx, this->_codec, nullptr))) {
 		return FALSE;
 	}
 	return TRUE;
 }
 
-bool AudioDecoder::Decode(const AVPacket* packet) {
-	if (packet == nullptr || this->_decoding_frame == nullptr)
-		return false;
+DecodeResult AudioDecoder::Decode(const AVPacket* packet) {
+	if (packet == nullptr || this->_decoding_frame == nullptr || this->_scratch_frame == nullptr)
+		return DecodeResult::Error;
 
-	bool result = false;
+	DecodeResult result = DecodeResult::Error;
 
 #if _DEBUG
 	auto start(std::chrono::high_resolution_clock::now());
@@ -44,15 +49,31 @@ bool AudioDecoder::Decode(const AVPacket* packet) {
 #endif
 	if (avcheck(avcodec_send_packet(_codec_ctx, packet)))
 	{
-		_mtx_frame.lock();//lock read frame
+		result = DecodeResult::NoFrame;
 
-		av_frame_unref(_decoding_frame);
-		result = avcheck(avcodec_receive_frame(_codec_ctx, _decoding_frame));
+		// Take every frame that is ready, see VideoDecoder::Decode.
+		while (true)
+		{
+			int err = avcodec_receive_frame(_codec_ctx, _scratch_frame);
+			if (err == AVERROR(EAGAIN))
+				break;
 
+			if (!avcheck(err))
+			{
+				result = DecodeResult::Error;
+				break;
+			}
+
+			_mtx_frame.lock();//lock read frame
+			AVFrame* tmp = _decoding_frame;
+			_decoding_frame = _scratch_frame;
+			_scratch_frame = tmp;
 #if _DEBUG
-		pts = _decoding_frame->pts;
+			pts = _decoding_frame->pts;
 #endif
-		_mtx_frame.unlock();
+			_mtx_frame.unlock();
+			result = DecodeResult::Frame;
+		}
 	}
 #if _DEBUG
 	auto finish(std::chrono::high_resolution_clock::now());

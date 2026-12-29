@@ -102,6 +102,9 @@
     <ClInclude Include="Audio.h">
       <Filter>Scrcpy\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="DecodeResult.h">
+      <Filter>Scrcpy\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="AudioDecoder.h">
       <Filter>Scrcpy\Header Files</Filter>
     </ClInclude>

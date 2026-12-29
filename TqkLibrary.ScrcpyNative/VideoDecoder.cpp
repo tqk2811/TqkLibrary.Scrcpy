@@ -29,7 +29,8 @@ bool VideoDecoder::Init() {
 		return FALSE;
 
 	// Force low delay: output each decoded frame immediately without reorder buffering.
-	// scrcpy streams contain no B-frames, so this is safe and mirrors scrcpy's own decoder.
+	// scrcpy streams normally contain no B-frames, so this is safe and mirrors scrcpy's own decoder.
+	// If an encoder reorders anyway, Decode reports NoFrame until the first frame is ready.
 	this->_codec_ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
 
 	this->_decoding_frame = av_frame_alloc();
@@ -176,45 +177,37 @@ void VideoDecoder::SetupHwFramesCtx(AVCodecContext* ctx) {
 	}
 }
 
-bool VideoDecoder::Decode(const AVPacket* packet) {
+DecodeResult VideoDecoder::Decode(const AVPacket* packet) {
 	if (packet == nullptr)
-		return false;
+		return DecodeResult::Error;
 
-	bool result = false;
+	DecodeResult result = DecodeResult::Error;
 
 #if _DEBUG
 	auto start(std::chrono::high_resolution_clock::now());
 #endif
 	if (avcheck(avcodec_send_packet(_codec_ctx, packet)))
 	{
-		// Decode into a scratch frame OUTSIDE the lock. avcodec_receive_frame is the expensive step
-		// (software YUV decode on the CPU / HW surface retrieval) and only ever runs on this single
-		// decode thread, so _codec_ctx needs no lock. Keeping it out of _mtx_frame means the render
-		// thread (Draw/IsNewFrame) no longer stalls while a frame is being decoded.
-		av_frame_unref(_scratch_frame);
-		result = avcheck(avcodec_receive_frame(_codec_ctx, _scratch_frame));
+		result = DecodeResult::NoFrame;
 
-		if (result)
+		// Take every frame that is ready: one packet can release none or several, and frames left in
+		// the decoder would eventually make avcodec_send_packet refuse the next packet.
+		while (true)
 		{
-			_mtx_frame.lock();
-			// Publish the freshly decoded frame with a cheap pointer swap, then upload it to the NV12
-			// texture. Both stay inside the lock because they touch state shared with the render thread:
-			// _decoding_frame, and the m_d3d11_inputNv12 texture drawn via the same D3D11 device context
-			// (SINGLETHREADED on the software path, so Copy and Draw must not run concurrently).
-			AVFrame* tmp = _decoding_frame;
-			_decoding_frame = _scratch_frame;
-			_scratch_frame = tmp;
+			// Decode into a scratch frame OUTSIDE the lock. avcodec_receive_frame is the expensive step
+			// (software YUV decode on the CPU / HW surface retrieval) and only ever runs on this single
+			// decode thread, so _codec_ctx needs no lock. Keeping it out of _mtx_frame means the render
+			// thread (Draw/IsNewFrame) no longer stalls while a frame is being decoded.
+			int err = avcodec_receive_frame(_codec_ctx, _scratch_frame);
+			if (err == AVERROR(EAGAIN))
+				break;
 
-			if (_nativeConfig.IsUseD3D11ForUiRender &&
-				((_decoding_frame->format == AV_PIX_FMT_D3D11 && _decoding_frame->hw_frames_ctx != nullptr) ||
-					_decoding_frame->format == AV_PIX_FMT_YUV420P))//on AV_PIX_FMT_D3D11 false or AV_HWDEVICE_TYPE_NONE
+			if (!avcheck(err) || !this->PublishScratchFrame())
 			{
-				if (this->m_d3d11_inputNv12->Initialize(this->m_d3d11->GetDevice(), _decoding_frame->width, _decoding_frame->height))
-				{
-					result = this->m_d3d11_inputNv12->Copy(this->m_d3d11->GetDevice(), this->m_d3d11->GetDeviceContext(), _decoding_frame, this->_isHwShaderResourcePool);
-				}
+				result = DecodeResult::Error;
+				break;
 			}
-			_mtx_frame.unlock();
+			result = DecodeResult::Frame;
 		}
 	}
 #if _DEBUG
@@ -226,6 +219,32 @@ bool VideoDecoder::Decode(const AVPacket* packet) {
 	text.append(L"\r");
 	OutputDebugString(text.c_str());
 #endif
+
+	return result;
+}
+
+bool VideoDecoder::PublishScratchFrame() {
+	bool result = true;
+
+	_mtx_frame.lock();
+	// Publish the freshly decoded frame with a cheap pointer swap, then upload it to the NV12
+	// texture. Both stay inside the lock because they touch state shared with the render thread:
+	// _decoding_frame, and the m_d3d11_inputNv12 texture drawn via the same D3D11 device context
+	// (SINGLETHREADED on the software path, so Copy and Draw must not run concurrently).
+	AVFrame* tmp = _decoding_frame;
+	_decoding_frame = _scratch_frame;
+	_scratch_frame = tmp;
+
+	if (_nativeConfig.IsUseD3D11ForUiRender &&
+		((_decoding_frame->format == AV_PIX_FMT_D3D11 && _decoding_frame->hw_frames_ctx != nullptr) ||
+			_decoding_frame->format == AV_PIX_FMT_YUV420P))//on AV_PIX_FMT_D3D11 false or AV_HWDEVICE_TYPE_NONE
+	{
+		if (this->m_d3d11_inputNv12->Initialize(this->m_d3d11->GetDevice(), _decoding_frame->width, _decoding_frame->height))
+		{
+			result = this->m_d3d11_inputNv12->Copy(this->m_d3d11->GetDevice(), this->m_d3d11->GetDeviceContext(), _decoding_frame, this->_isHwShaderResourcePool);
+		}
+	}
+	_mtx_frame.unlock();
 
 	return result;
 }

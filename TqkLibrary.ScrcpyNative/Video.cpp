@@ -139,18 +139,16 @@ void Video::threadStart() {
 			printf(std::string("Video pts:").append(std::to_string(packet.pts)).append("  ,len:").append(std::to_string(packet.size)).append("\r\n").c_str());
 #endif
 
-			if (this->_videoDecoder->Decode(&packet))
-			{
-				if (!this->_ishaveFrame)
-				{
-					SetEvent(this->_mtx_waitFirstFrame);
-					this->_ishaveFrame = true;
-				}
-			}
-			else
+			DecodeResult decodeResult = this->_videoDecoder->Decode(&packet);
+			if (decodeResult == DecodeResult::Error)
 			{
 				av_packet_unref(&packet);
 				return;
+			}
+			if (decodeResult == DecodeResult::Frame && !this->_ishaveFrame)
+			{
+				SetEvent(this->_mtx_waitFirstFrame);
+				this->_ishaveFrame = true;
 			}
 		}
 

@@ -178,6 +178,7 @@
     <ClInclude Include="AudioDecoder.h" />
     <ClInclude Include="Control.h" />
     <ClInclude Include="D3D11Header.h" />
+    <ClInclude Include="DecodeResult.h" />
     <ClInclude Include="D3DClass.h" />
     <ClInclude Include="Exports.h" />
     <ClInclude Include="FrameConventer.h" />

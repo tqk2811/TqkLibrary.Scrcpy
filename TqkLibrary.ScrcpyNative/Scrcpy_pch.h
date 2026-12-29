@@ -5,6 +5,7 @@
 #include "SocketWrapper.h"
 #include "ParsePacket.h"
 #include "FrameConventer.h"
+#include "DecodeResult.h"
 #include "VideoDecoder.h"
 #include "AudioDecoder.h"
 #include "Video.h"

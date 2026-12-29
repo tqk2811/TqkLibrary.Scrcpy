@@ -7,7 +7,7 @@ public:
 	~VideoDecoder();
 	bool Init();
 
-	bool Decode(const AVPacket* packet);
+	DecodeResult Decode(const AVPacket* packet);
 
 	bool Convert(AVFrame* frame);
 	bool GetFrameSize(int& w, int& h);
@@ -18,6 +18,8 @@ private:
 	bool TransferNoHw(AVFrame* frame);
 	bool FFmpegTransfer(AVFrame* frame);
 	bool Nv12Convert(AVFrame* frame);
+	// Makes _scratch_frame the current frame and uploads it for the renderer.
+	bool PublishScratchFrame();
 
 	// get_format callback: when the decoder offers D3D11, request a shader-readable frames pool so
 	// the renderer can sample decoded textures directly (zero-copy). Static to match the C callback
