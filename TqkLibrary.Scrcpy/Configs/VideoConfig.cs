@@ -150,7 +150,7 @@ namespace TqkLibrary.Scrcpy.Configs
 
             // angle
             if (Angle.HasValue)
-                yield return $"angle={Angle.Value}";
+                yield return $"angle={Angle.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         }
 
         static string CaptureOrientationToString(CaptureOrientations value) => value switch

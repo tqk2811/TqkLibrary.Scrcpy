@@ -21,13 +21,6 @@
 - Vì sao nên làm: bình thường adb đóng ngay nên không thấy, nhưng adb bị treo thì `Stop` và `Dispose` treo theo. Đã tái hiện với socket giả không đóng kết nối, chưa tái hiện với adb thật. Hướng sửa: `CancelIoEx` trên socket, hoặc kill process adb trước khi chờ thread.
 - Ngày ghi: 2026-12-29.
 
-### [Vừa] `VideoConfig.Angle` ghi theo culture của máy
-
-- Vấn đề: `angle={Angle.Value}` dùng culture hiện tại, nên máy đặt tiếng Việt gửi `angle=1,5` và server không đọc được. Số nguyên không bị.
-- Vị trí: `TqkLibrary.Scrcpy/Configs/VideoConfig.cs`, cuối `GetArguments`.
-- Vì sao nên làm: kết nối thất bại tuỳ theo máy. Sửa: dùng `CultureInfo.InvariantCulture` như `camera_zoom`.
-- Ngày ghi: 2026-12-29.
-
 ### [Vừa] `ScrcpyAudioStream.Read` chiếm 100% một nhân CPU khi phiên không có audio
 
 - Vấn đề: phiên không bật audio thì `Scrcpy::ReadAudioRaw` để `waitHandle` là NULL nên trả -1 ngay, không chờ `waitFrameTime`; vòng `while (true)` của `Read` lặp lại liên tục tới khi mất kết nối.

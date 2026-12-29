@@ -121,17 +121,18 @@ namespace TqkLibrary.Scrcpy
                             return $"{optionNameAttribute.Name}={Convert.ToInt32(@enum)}";
                         }
                     }
+                    // Integers too: the minus sign also depends on the culture.
                     else if (select is Rectangle rect)
                     {
-                        return $"{optionNameAttribute.Name}={rect.Width}:{rect.Height}:{rect.X}:{rect.Y}";
+                        return FormattableString.Invariant($"{optionNameAttribute.Name}={rect.Width}:{rect.Height}:{rect.X}:{rect.Y}");
                     }
                     else if (select is Size size)
                     {
-                        return $"{optionNameAttribute.Name}={size.Width}x{size.Height}";
+                        return FormattableString.Invariant($"{optionNameAttribute.Name}={size.Width}x{size.Height}");
                     }
                     else if (select is int i)
                     {
-                        return $"{optionNameAttribute.Name}={i}";
+                        return FormattableString.Invariant($"{optionNameAttribute.Name}={i}");
                     }
                     // float/double MUST use InvariantCulture: comma-decimal locales would emit
                     // "max_fps=24,5" which the scrcpy server fails to parse. Missing float case
