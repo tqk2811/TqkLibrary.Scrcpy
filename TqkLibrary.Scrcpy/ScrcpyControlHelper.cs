@@ -324,6 +324,14 @@ namespace TqkLibrary.Scrcpy
                 }
                 lastX = x2;
                 lastY = y2;
+                // Reach the end point before lifting: with a single step the loop sends no MOVE at all.
+                control.InjectTouchEvent(
+                      AndroidMotionEventAction.ACTION_MOVE,
+                      pointerId,
+                      new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                      1f,
+                      AndroidMotionEventButton.BUTTON_PRIMARY,
+                      AndroidMotionEventButton.BUTTON_PRIMARY);
             }
             finally
             {
@@ -385,6 +393,14 @@ namespace TqkLibrary.Scrcpy
                 }
                 lastX = x2;
                 lastY = y2;
+                // Reach the end point before lifting: with a single step the loop sends no MOVE at all.
+                control.InjectTouchEvent(
+                          AndroidMotionEventAction.ACTION_MOVE,
+                          pointerId,
+                          new Rectangle(lastX, lastY, screenSize.Width, screenSize.Height),
+                          1f,
+                          AndroidMotionEventButton.BUTTON_PRIMARY,
+                          AndroidMotionEventButton.BUTTON_PRIMARY);
             }
             finally
             {
