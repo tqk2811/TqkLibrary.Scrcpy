@@ -112,7 +112,7 @@ namespace TqkLibrary.Scrcpy.Configs
 
         /// <summary>
         /// Create a new virtual display with the specified resolution and optional DPI.<br></br>
-        /// Format: [&lt;width&gt;x&lt;height&gt;][/&lt;dpi&gt;] e.g. "1920x1080/320" or "" for device default.<br></br>
+        /// Format: [&lt;width&gt;x&lt;height&gt;][/&lt;dpi&gt;] e.g. "1920x1080/320", or "" for the size and DPI of the main display.<br></br>
         /// Default: null (omit — use physical display)<br></br>
         /// scrcpy 3.0 (--new-display)
         /// </summary>
@@ -213,7 +213,7 @@ namespace TqkLibrary.Scrcpy.Configs
             yield return this._GetArgument(x => x.TunnelForward, TunnelForward);
             yield return this._GetArgument(x => x.MaxSize, x => x > 0);
             yield return this._GetArgument(x => x.ScreenOffTimeout, x => x != -1);
-            yield return this._GetArgument(x => x.NewDisplay, x => !string.IsNullOrWhiteSpace(x));
+            yield return this._GetArgument(x => x.NewDisplay, x => x is not null, x => x!.Trim());
             if (!VdSystemDecorations)
                 yield return "vd_system_decorations=false";
             if (!VdDestroyContent)

@@ -182,7 +182,7 @@ namespace TestRenderWpf
                 // case scrcpy mirrors/feeds the new display while the app stays on the old one, so it
                 // looks like "the app cannot be controlled". Verified via `dumpsys display`/`activity`:
                 // scrcpy captured displayId=24 while Chrome was stuck on a leftover displayId=27.
-                bool onNewDisplay = !string.IsNullOrWhiteSpace(scrcpyConfig.ServerConfig?.NewDisplay);
+                bool onNewDisplay = scrcpyConfig.ServerConfig?.NewDisplay is not null;
                 mainWindowVM.Control?.StartApp(onNewDisplay ? "+" + startApp : startApp);
             }
 
