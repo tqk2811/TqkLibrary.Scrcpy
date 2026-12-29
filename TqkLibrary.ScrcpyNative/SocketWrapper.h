@@ -3,6 +3,10 @@
 #define PACKET_BUFFER_SIZE 1 << 18//256k
 #define HEADER_SIZE 12
 #define SOCKET_CANCEL_RETRY_MS 50
+// Sent instead of a codec id (server: Streamer.writeDisableStream, client: app/src/demuxer.c).
+#define STREAM_ID_DISABLED 0 // audio can't be captured, the session goes on without it
+// 1 is a configuration error that must end the session. It is not a known codec id, so it takes
+// the same path as an unsupported codec.
 class SocketWrapper
 {
 public:
@@ -18,7 +22,9 @@ public:
 	bool ChangeBlockMode(bool isBlock);
 	bool ChangeBufferSize(int sizeInByte = PACKET_BUFFER_SIZE);
 	bool ReadPackage(AVPacket* packet);
-	AVCodecID ReadCodecId();
+	// Reads the 4 bytes that start a stream: a codec id, or one of STREAM_ID_*.
+	// false if the connection ended before that.
+	bool ReadCodecId(uint32_t& rawCodecId);
 private:
 	SOCKET _sock;
 	// Recycles packet data buffers across ReadPackage calls so we don't malloc/free one per frame.

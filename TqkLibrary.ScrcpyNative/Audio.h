@@ -1,5 +1,8 @@
 #ifndef _H_Audio_H_
 #define _H_Audio_H_
+// Returned by the read functions instead of a pts: no frame is left and none will come.
+#define AUDIO_READ_ENDED -2
+
 class Audio
 {
 public:
@@ -18,7 +21,10 @@ private:
 	Scrcpy* _scrcpy;
 	HANDLE _newFrameEvent{ NULL };//not owned
 
-	bool _isStopped = false;
+	// The thread has decoded its last frame.
+	std::atomic<bool> _isEnded{ false };
+	// The device sent STREAM_ID_DISABLED. Only used by the thread.
+	bool _isDisabledByDevice = false;
 
 	//need delete
 	AudioDecoder* _audioDecoder{ nullptr };

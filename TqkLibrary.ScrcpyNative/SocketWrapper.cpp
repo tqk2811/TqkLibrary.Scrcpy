@@ -157,16 +157,11 @@ bool SocketWrapper::ReadPackage(AVPacket* packet) {
 	packet->dts = packet->pts;
 	return true;
 }
-AVCodecID SocketWrapper::ReadCodecId() {
+bool SocketWrapper::ReadCodecId(uint32_t& rawCodecId) {
 	BYTE codec_buffer[4];
 	if (this->ReadAll(codec_buffer, 4) != 4)
-		return AVCodecID::AV_CODEC_ID_NONE;
+		return false;
 
-	uint32_t raw_codec_id = sc_read32be(codec_buffer);
-
-	if (raw_codec_id == 0 ||	//stream explicitly disabled by the device
-		raw_codec_id == 1)		//stream configuration error on the device
-		return AVCodecID::AV_CODEC_ID_NONE;
-
-	return sc_demuxer_to_avcodec_id(raw_codec_id);
+	rawCodecId = sc_read32be(codec_buffer);
+	return true;
 }

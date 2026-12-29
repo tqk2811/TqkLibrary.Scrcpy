@@ -87,6 +87,12 @@ namespace TqkLibrary.Scrcpy
             ref int outBytesWritten);
 
 
+        /// <summary>
+        /// Returned by <see cref="ScrcpyReadAudioRaw"/>: the session has no audio, or it has ended.
+        /// AUDIO_READ_ENDED in Audio.h.
+        /// </summary>
+        internal const long AudioReadEnded = -2;
+
         #region Callback
 
         [DllImport("TqkLibrary.ScrcpyNative.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]

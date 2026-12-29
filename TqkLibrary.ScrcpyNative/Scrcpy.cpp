@@ -206,9 +206,11 @@ INT64 Scrcpy::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, 
 		ResetEvent(waitHandle);
 		result = this->_scrcpyInstance->_audio->ReadAudioRaw(buffer, bufferSize, outNbChannels, outSampleRate, (AVSampleFormat)outSampleFmt, last_pts, outBytesWritten);
 	}
+	else if (this->_scrcpyInstance != nullptr)
+		result = AUDIO_READ_ENDED;//session without audio
 	_mutex.unlock();
 
-	if (result < 0 && waitFrameTime > 0 && waitHandle != NULL)
+	if (result < 0 && result != AUDIO_READ_ENDED && waitFrameTime > 0 && waitHandle != NULL)
 	{
 		auto ret = WaitForSingleObject(waitHandle, waitFrameTime);
 		if (ret == WAIT_OBJECT_0)
@@ -240,10 +242,12 @@ INT64 Scrcpy::ReadAudioFrame(AVFrame* pFrame, INT64 last_pts, DWORD waitFrameTim
 		ResetEvent(waitHandle);
 		result = this->_scrcpyInstance->_audio->ReadAudioFrame(pFrame, last_pts);
 	}
+	else if (this->_scrcpyInstance != nullptr)
+		result = AUDIO_READ_ENDED;//session without audio
 	_mutex.unlock();
 
 
-	if (result < 0 && waitFrameTime > 0 && waitHandle != NULL)
+	if (result < 0 && result != AUDIO_READ_ENDED && waitFrameTime > 0 && waitHandle != NULL)
 	{
 		auto ret = WaitForSingleObject(waitHandle, waitFrameTime);
 		if (ret == WAIT_OBJECT_0)

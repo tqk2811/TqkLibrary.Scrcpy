@@ -88,8 +88,10 @@ namespace TqkLibrary.Scrcpy
         /// directly. It runs on a thread pool thread, possibly after <see cref="Stop"/> or
         /// <see cref="Dispose()"/> has returned; calling <see cref="Connect(ScrcpyConfig?)"/> throws
         /// <see cref="ObjectDisposedException"/> then.<br></br>
-        /// Not raised when <see cref="Connect(ScrcpyConfig?)"/> returns false, nor when only the audio stream
-        /// ends while connecting, as on devices without audio capture: the session goes on without audio.
+        /// Not raised when <see cref="Connect(ScrcpyConfig?)"/> returns false, nor when the device disables
+        /// audio because it cannot capture it (before Android 11, for example): the session goes on without
+        /// audio. If audio is the only stream, or if the device reports an audio configuration error, the
+        /// session does end, with <see cref="ScrcpyDisconnectSource.Audio"/>.
         /// </summary>
         public event Action<ScrcpyDisconnectSource>? OnDisconnect;
 
@@ -211,7 +213,7 @@ namespace TqkLibrary.Scrcpy
                     _adbPath = config.DeployConfig.AdbPath;
                     PhysicalScreenSizeCache = null;
                     ScrcpyNativeConfig nativeConfig = config.NativeConfig();
-                    session = new ScrcpySession(nativeConfig.IsAudio && !nativeConfig.IsVideo && !nativeConfig.IsControl);
+                    session = new ScrcpySession();
                     result = ConnectInternal(config, ref nativeConfig, session);
                     this.IsClipboardAutoSync = config.ServerConfig?.ClipboardAutosync ?? false;
                 }

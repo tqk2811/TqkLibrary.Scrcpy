@@ -68,7 +68,10 @@ void Video::threadStart() {
 
 	// Device name is read in ScrcpyInstance::Start() before the thread starts
 
-	AVCodecID codecId = this->_videoSock->ReadCodecId();
+	uint32_t rawCodecId = 0;
+	if (!this->_videoSock->ReadCodecId(rawCodecId))
+		return;
+	AVCodecID codecId = sc_demuxer_to_avcodec_id(rawCodecId);
 	const AVCodec* codec_decoder = avcodec_find_decoder(codecId);
 	if (!codec_decoder)
 		return;

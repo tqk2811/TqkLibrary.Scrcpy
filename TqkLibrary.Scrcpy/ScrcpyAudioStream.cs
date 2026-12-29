@@ -63,8 +63,9 @@ namespace TqkLibrary.Scrcpy
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
         /// <summary>
-        /// Reads decoded audio bytes. Blocks until data is available or the connection is lost.
-        /// Returns 0 when the scrcpy session is disconnected.
+        /// Reads decoded audio bytes. Blocks until data is available or no more can come.<br></br>
+        /// Returns 0 when the scrcpy session is disconnected or disposed, and also while the session is
+        /// still connected if it has no audio: not enabled in the config, or disabled by the device.
         /// </summary>
         public override int Read(byte[] buffer, int offset, int count)
         {
@@ -96,6 +97,8 @@ namespace TqkLibrary.Scrcpy
                     out long newPts,
                     out int bytesWritten))
                     return 0;// disposed
+                if (newPts == NativeWrapper.AudioReadEnded)
+                    return 0;
 
                 if (newPts >= 0 && bytesWritten > 0)
                 {

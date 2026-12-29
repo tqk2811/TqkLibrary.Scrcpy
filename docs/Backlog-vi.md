@@ -14,13 +14,6 @@
 - Vì sao nên làm: người dùng bấm dừng trong lúc đang kết nối thì vẫn thành phiên mới, hoặc sót server process. Hướng sửa: token huỷ riêng cho mỗi lần `Connect`, kiểm lại sau khi gán handle; không giữ khoá qua lệnh adb.
 - Ngày ghi: 2026-12-29.
 
-### [Vừa] `ScrcpyAudioStream.Read` chiếm 100% một nhân CPU khi phiên không có audio
-
-- Vấn đề: phiên không bật audio thì `Scrcpy::ReadAudioRaw` để `waitHandle` là NULL nên trả -1 ngay, không chờ `waitFrameTime`; vòng `while (true)` của `Read` lặp lại liên tục tới khi mất kết nối.
-- Vị trí: `TqkLibrary.ScrcpyNative/Scrcpy.cpp:196-227`, `TqkLibrary.Scrcpy/ScrcpyAudioStream.cs:75-105`.
-- Vì sao nên làm: gọi `GetAudioStream` trên phiên không audio là lỗi dễ mắc, hậu quả là treo thread đọc và ngốn CPU mà không báo gì. Hướng sửa: phân biệt "không có audio" với "chưa có frame", rồi trả 0 hoặc ném lỗi.
-- Ngày ghi: 2026-12-29.
-
 ### [Thấp] `ConnectionTimeout = 0` không nhất quán khi có video
 
 - Vấn đề: bước accept coi 0 là chờ không hạn, còn native chờ frame đầu 0 ms nên kết nối gần như luôn thất bại; số âm thì cả hai chờ vô hạn.

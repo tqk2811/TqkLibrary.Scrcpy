@@ -37,26 +37,46 @@ bool Audio::Init() {
 }
 INT64 Audio::ReadAudioFrame(AVFrame* pFrame, INT64 last_pts)
 {
-	if (this->_audioDecoder == nullptr) return -1;
-	return this->_audioDecoder->ReadAudioFrame(pFrame, last_pts);
+	// Before reading: the last frame may be decoded in between.
+	bool isEnded = this->_isEnded;
+	INT64 result = -1;
+	if (this->_audioDecoder != nullptr)
+		result = this->_audioDecoder->ReadAudioFrame(pFrame, last_pts);
+	return result < 0 && isEnded ? AUDIO_READ_ENDED : result;
 }
 INT64 Audio::ReadAudioRaw(BYTE* buffer, INT32 bufferSize, INT32 outNbChannels, INT32 outSampleRate, AVSampleFormat outSampleFmt, INT64 last_pts, INT32* outBytesWritten)
 {
-	if (this->_audioDecoder == nullptr) return -1;
-	return this->_audioDecoder->ReadAudioRaw(buffer, bufferSize, outNbChannels, outSampleRate, outSampleFmt, last_pts, outBytesWritten);
+	bool isEnded = this->_isEnded;
+	INT64 result = -1;
+	if (this->_audioDecoder != nullptr)
+		result = this->_audioDecoder->ReadAudioRaw(buffer, bufferSize, outNbChannels, outSampleRate, outSampleFmt, last_pts, outBytesWritten);
+	return result < 0 && isEnded ? AUDIO_READ_ENDED : result;
 }
 DWORD Audio::MyThreadFunction(LPVOID lpParam) {
 	Audio* audio = (Audio*)lpParam;
 	audio->threadStart();
-	audio->_isStopped = true;
+	audio->_isEnded = true;
+	SetEvent(audio->_newFrameEvent);//a waiting reader has nothing left to wait for
+
+	// Not a disconnect while another stream runs: that one reports the end of the session.
+	if (audio->_isDisabledByDevice && (audio->_nativeConfig.IsVideo || audio->_nativeConfig.IsControl))
+		return 0;
 	audio->_scrcpy->FireDisconnectCallback(ScrcpyDisconnectSource_Audio);
 	return 0;
 }
 void Audio::threadStart() {
 	this->_audioSock->ChangeBufferSize();
 
-	AVCodecID codecId = this->_audioSock->ReadCodecId();
-	const AVCodec* codec_decoder = avcodec_find_decoder(codecId);
+	uint32_t rawCodecId = 0;
+	if (!this->_audioSock->ReadCodecId(rawCodecId))
+		return;
+	if (rawCodecId == STREAM_ID_DISABLED)
+	{
+		this->_isDisabledByDevice = true;
+		return;
+	}
+
+	const AVCodec* codec_decoder = avcodec_find_decoder(sc_demuxer_to_avcodec_id(rawCodecId));
 	if (!codec_decoder)
 		return;
 
