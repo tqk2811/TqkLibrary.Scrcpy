@@ -277,7 +277,8 @@ bool VideoDecoder::Convert(AVFrame* frame) {
 		{
 		case AVHWDeviceType::AV_HWDEVICE_TYPE_D3D11VA:
 		{
-			result = Nv12Convert(frame);
+			// The shader pipeline only exists when IsUseD3D11ForUiRender is set, see Init.
+			result = _nativeConfig.IsUseD3D11ForUiRender ? Nv12Convert(frame) : this->FFmpegTransfer(frame);
 			break;
 		}
 		case AVHWDeviceType::AV_HWDEVICE_TYPE_CUDA://nvidia 
