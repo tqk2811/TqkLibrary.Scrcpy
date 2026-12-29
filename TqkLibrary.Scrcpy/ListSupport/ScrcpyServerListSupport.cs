@@ -20,10 +20,13 @@ namespace TqkLibrary.Scrcpy.ListSupport
     {
         // Tolerant of scrcpy 2.x and 3.0+/4.0 --list-* output:
         //  - encoder name: quoted ('name', scrcpy 2.x) OR unquoted with trailing " (hw)/(sw) [vendor]" (scrcpy 3.0+, commit acff5b00)
+        //  - display: "(1080x2400)" (<=5.0) OR '(1080x2340 420dpi, internal, "Built-in Screen")' (5.1),
+        //    where dpi, type and name are each optional
+        //  - section header: "[server] INFO: List of ..." (<=5.0) OR "[server] List of ..." (5.1)
         //  - camera fps set: "[15, 30]" (<=3.3.4) OR "{15, 30}" (4.0, commit af355804); optional trailing ", zoom-range=[...]" (4.0)
         static readonly Regex regex_video = new Regex("--video-codec=(\\S+) --video-encoder='?([^'\\s]+)'?");
         static readonly Regex regex_audio = new Regex("--audio-codec=(\\S+) --audio-encoder='?([^'\\s]+)'?");
-        static readonly Regex regex_display = new Regex("--display-id=(\\d+) +\\((\\d+)x(\\d+)\\)");
+        static readonly Regex regex_display = new Regex("--display-id=(\\d+) +\\((\\d+)x(\\d+)(?: (\\d+)dpi)?(?:, ([a-z]+))?(?:, \"(.*)\")?\\)$");
         static readonly Regex regex_camera = new Regex("--camera-id=(\\d+) +\\((\\S+), (\\d+)x(\\d+), fps=[\\[{]([0-9 ,]+)[\\]}]");
         static readonly Regex regex_camera_size = new Regex("- (\\d+)x(\\d+)");
         static readonly Regex regex_camera_fps = new Regex("\\(fps=[\\[{]([0-9 ,]+)[\\]}]\\)");
@@ -129,7 +132,7 @@ namespace TqkLibrary.Scrcpy.ListSupport
 
             foreach (var d in datas)
             {
-                if (d.StartsWith("[server] INFO: List of"))
+                if (d.StartsWith("[server] INFO: List of") || d.StartsWith("[server] List of"))
                 {
                     l_current = d;
                 }
@@ -166,10 +169,16 @@ namespace TqkLibrary.Scrcpy.ListSupport
                     string display = match.Groups[1].Value;
                     string w = match.Groups[2].Value;
                     string h = match.Groups[3].Value;
+                    DisplayType? type = null;
+                    if (Enum.TryParse(match.Groups[5].Value, true, out DisplayType parsedType))
+                        type = parsedType;
                     result.Displays.Add(new DisplayInfo()
                     {
                         Display = display,
                         Size = new Size(int.Parse(w), int.Parse(h)),
+                        Dpi = match.Groups[4].Success ? int.Parse(match.Groups[4].Value) : (int?)null,
+                        Type = type,
+                        Name = match.Groups[6].Success ? match.Groups[6].Value : null,
                     });
                     continue;
                 }

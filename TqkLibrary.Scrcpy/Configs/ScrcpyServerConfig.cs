@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -134,6 +135,31 @@ namespace TqkLibrary.Scrcpy.Configs
         /// </summary>
         public bool VdDestroyContent { get; set; } = true;
 
+        // Characters the official client forbids in server parameters (validate_string in server.c):
+        // the arguments go through "adb shell" unescaped.
+        static readonly char[] _forbiddenArgumentChars = " ;'\"*$?&`#\\|<>[]{}()!~\r\n".ToCharArray();
+
+        string? _vdName;
+
+        /// <summary>
+        /// Name of the virtual display created by <see cref="NewDisplay"/>.<br></br>
+        /// Must not contain spaces or shell special characters.<br></br>
+        /// Default: null (omit — the server default is "scrcpy")<br></br>
+        /// scrcpy 5.1 (--vd-name)
+        /// </summary>
+        /// <exception cref="ArgumentException">The value contains a forbidden character.</exception>
+        [OptionName("vd_name")]
+        public string? VdName
+        {
+            get => _vdName;
+            set
+            {
+                if (value is not null && value.IndexOfAny(_forbiddenArgumentChars) >= 0)
+                    throw new ArgumentException($"Invalid character in virtual display name: {value}", nameof(value));
+                _vdName = value;
+            }
+        }
+
         /// <summary>
         /// Set the policy for the IME (input method, e.g. soft keyboard) on the captured display.<br></br>
         /// Default: null (omit — server default)<br></br>
@@ -183,6 +209,7 @@ namespace TqkLibrary.Scrcpy.Configs
                 yield return "vd_system_decorations=false";
             if (!VdDestroyContent)
                 yield return "vd_destroy_content=false";
+            yield return this._GetArgument(x => x.VdName, x => !string.IsNullOrEmpty(x));
             if (DisplayImePolicy.HasValue)
                 yield return $"display_ime_policy={DisplayImePolicy.Value.ToString().ToLowerInvariant()}";
             yield return this._GetArgument(x => x.KeepActive, KeepActive);

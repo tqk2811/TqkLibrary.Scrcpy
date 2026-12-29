@@ -8,7 +8,7 @@ namespace TqkLibrary.Scrcpy
 {
     internal static class Constant
     {
-        public const string ScrcpyServerVersion = "5.0.1";
+        public const string ScrcpyServerVersion = "5.1";
 
         public const string ScrcpyServerAndroidPath = "/sdcard/scrcpy-server-tqk-{ver}.jar";
     }
