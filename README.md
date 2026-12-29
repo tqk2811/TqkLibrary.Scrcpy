@@ -22,7 +22,6 @@ The package version is not always the server version: read `ScrcpyServerConfig.S
 
 | Package version | scrcpy server |
 |-----------------|---------------|
-| 5.0.0 | 5.0.1 |
 | 5.1.0 | 5.1 |
 | 5.2.0 | 5.2 |
 
@@ -36,8 +35,8 @@ The package version is not always the server version: read `ScrcpyServerConfig.S
 A release is a tag `vM.N.P` on `master`, and the package version is exactly `M.N.P`. Builds made after a tag get `M.N.P-dev.<commits since the tag>`.
 
 ```powershell
-.\Release.ps1 -Version 5.0.0          # update CHANGELOG.md, commit, create the tag v5.0.0
-.\Release.ps1 -Version 5.0.0 -Push    # same, then push master and the tag
+.\Release.ps1 -Version 5.1.0          # update CHANGELOG.md, commit, create the tag v5.1.0
+.\Release.ps1 -Version 5.1.0 -Push    # same, then push master and the tag
 ```
 
 To check the build on the CI runner without publishing anything, run the same workflow manually on a branch.
