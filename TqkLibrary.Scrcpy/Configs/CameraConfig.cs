@@ -30,7 +30,7 @@ namespace TqkLibrary.Scrcpy.Configs
         public Size? CameraSize { get; set; }
         /// <summary>
         /// Select the camera by which way it faces (front / back / external).<br></br>
-        /// default: <see cref="CameraFacing.Any"/>
+        /// default: <see cref="CameraFacing.Any"/> (omit, the server has no value for it)
         /// </summary>
         [OptionName("camera_facing")]
         public CameraFacing CameraFacing { get; set; } = CameraFacing.Any;
@@ -76,7 +76,7 @@ namespace TqkLibrary.Scrcpy.Configs
         {
             yield return this._GetArgument(x => x.CameraId);
             yield return this._GetArgument(x => x.CameraSize);
-            yield return this._GetArgument(x => x.CameraFacing, x => x.ToString().ToLowerInvariant());
+            yield return this._GetArgument(x => x.CameraFacing, x => x != CameraFacing.Any, x => x.ToString().ToLowerInvariant());
             yield return this._GetArgument(x => x.CameraAr, x => !string.IsNullOrWhiteSpace(x));
             yield return this._GetArgument(x => x.Camerafps, x => x > 0);
             yield return this._GetArgument(x => x.CameraHighSpeed, CameraHighSpeed);
