@@ -728,7 +728,10 @@ namespace TqkLibrary.Scrcpy
         /// Only use this when <c>IsVideo = false</c> (control-only mode),
         /// for example after a screen rotation event.
         /// </summary>
+        /// <param name="cancellationToken">Cancelling kills the adb process.</param>
         /// <returns>The updated screen size, or <see cref="Size.Empty"/> if the query failed.</returns>
+        /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled;
+        /// the cached size is left unchanged.</exception>
         public async Task<Size> RefreshScreenSizeFromAdbAsync(CancellationToken cancellationToken = default)
         {
             Size? size = await QueryScreenSizeViaAdbAsync(cancellationToken).ConfigureAwait(false);
